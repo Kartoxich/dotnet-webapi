@@ -19,7 +19,7 @@ public sealed class ConfirmHandler(
     {
         if (ConfirmValidator.Validate(attemptId, code, token) is { } errors)
         {
-            logger.LogWarning("Confirm rejected: {Fields}", string.Join(",", errors.Keys));
+            logger.LogWarning("{Event}: {Fields}", AuthAuditEvents.ConfirmRejected, string.Join(",", errors.Keys));
             return ConfirmResult.InvalidRequest(errors);
         }
 
@@ -33,7 +33,7 @@ public sealed class ConfirmHandler(
         byte[]? raw = ConfirmationToken.Decode(token);
         if (raw is null)
         {
-            logger.LogWarning("Confirm: token is not a valid encoding");
+            logger.LogWarning("{Event}: malformed token", AuthAuditEvents.ConfirmRejected);
             return ConfirmResult.InvalidCode;
         }
 
@@ -42,7 +42,7 @@ public sealed class ConfirmHandler(
 
         if (attempt is null)
         {
-            logger.LogWarning("Confirm: no live attempt for the given token");
+            logger.LogWarning("{Event}: no live attempt for the token", AuthAuditEvents.ConfirmRejected);
             return ConfirmResult.InvalidCode;
         }
 
@@ -55,13 +55,13 @@ public sealed class ConfirmHandler(
         AttemptInfo? attempt = await challenges.FindLiveAsync(attemptId!.Value, ct);
         if (attempt is null)
         {
-            logger.LogWarning("Confirm: no live attempt for the given id");
+            logger.LogWarning("{Event}: no live attempt for the id", AuthAuditEvents.ConfirmRejected);
             return ConfirmResult.InvalidCode;
         }
 
         if (attempt.Attempts >= _codeOptions.MaxAttempts)
         {
-            logger.LogWarning("Confirm: too many attempts");
+            logger.LogWarning("{Event}", AuthAuditEvents.ConfirmAttemptsExhausted);
             return ConfirmResult.AttemptsExhausted;
         }
 
@@ -77,17 +77,17 @@ public sealed class ConfirmHandler(
     {
         if (!await challenges.RegisterWrongAttemptAsync(attempt.Id, _codeOptions.MaxAttempts, ct))
         {
-            logger.LogWarning("Confirm: attempt charge lost");
+            logger.LogWarning("{Event}: attempt charge lost", AuthAuditEvents.ConfirmCodeMismatch);
             return ConfirmResult.InvalidCode;
         }
 
         if (attempt.Attempts + 1 >= _codeOptions.MaxAttempts)
         {
-            logger.LogWarning("Confirm: attempt limit reached, challenge consumed");
+            logger.LogWarning("{Event}: attempt limit reached, challenge consumed", AuthAuditEvents.ConfirmAttemptsExhausted);
             return ConfirmResult.AttemptsExhausted;
         }
 
-        logger.LogWarning("Confirm: code mismatch");
+        logger.LogWarning("{Event}", AuthAuditEvents.ConfirmCodeMismatch);
         return ConfirmResult.InvalidCode;
     }
 
@@ -96,17 +96,18 @@ public sealed class ConfirmHandler(
         ConfirmedUser? activated = await users.TryMarkActiveAsync(attempt.UserId, ct);
         if (activated is null)
         {
-            logger.LogWarning("Confirm: activation lost");
+            logger.LogWarning("{Event}: activation lost", AuthAuditEvents.ConfirmRejected);
             return ConfirmResult.InvalidCode;
         }
 
         if (!await challenges.TryMarkConsumedAsync(attempt.Id, ct))
         {
-            logger.LogWarning("Confirm: consume lost");
+            logger.LogWarning("{Event}: consume lost", AuthAuditEvents.ConfirmRejected);
             return ConfirmResult.InvalidCode;
         }
 
         await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.ConfirmSucceeded, activated.Id);
         return ConfirmResult.Success(activated.Id, activated.Email);
     }
 }

@@ -27,12 +27,13 @@ public sealed class RegisterHandler(
 
         if (RegisterValidator.Validate(normalized, password) is { } errors)
         {
-            logger.LogWarning("Register rejected: {Fields}", string.Join(",", errors.Keys));
+            logger.LogWarning("{Event}: {Fields}", AuthAuditEvents.RegisterRejected, string.Join(",", errors.Keys));
             return RegisterResult.InvalidRequest(errors);
         }
 
         if (await users.FindIdByEmailAsync(normalized, ct) is not null)
         {
+            logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
             throw new EmailAlreadyTakenException(normalized);
         }
 
@@ -45,7 +46,7 @@ public sealed class RegisterHandler(
         if (status == UserStatus.Active)
         {
             await unitOfWork.SaveChangesAsync(ct);
-            logger.LogInformation("User registered active: {UserId}", userId);
+            logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
             return RegisterResult.Created(userId, normalized);
         }
 
@@ -63,13 +64,16 @@ public sealed class RegisterHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogError(ex, "Confirmation mail failed for {UserId}", userId);
+            logger.LogError(ex, "{Event}: {UserId}", AuthAuditEvents.RegisterMailFailed, userId);
             return RegisterResult.MailFailed(userId, normalized);
         }
 
         await unitOfWork.SaveChangesAsync(ct);
 
-        logger.LogInformation("User registered pending: {UserId}", userId);
+        logger.LogInformation(
+            "{Event}: {Method} to {UserId}",
+            AuthAuditEvents.ConfirmationSent, method.ToColumn(), userId);
+        logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
         return RegisterResult.Pending(userId, normalized, message.Ticket);
     }
 }
