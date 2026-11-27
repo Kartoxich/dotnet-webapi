@@ -3,6 +3,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Persistence;
 
@@ -10,6 +11,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<RegistrationChallenge> RegistrationChallenges => Set<RegistrationChallenge>();
+
+    public async Task<T> InTransactionAsync<T>(
+        Func<CancellationToken, Task<T>> work,
+        CancellationToken ct
+    )
+    {
+        await using IDbContextTransaction tx = await Database.BeginTransactionAsync(ct);
+
+        T result = await work(ct);
+
+        await tx.CommitAsync(ct);
+        return result;
+    }
 
     protected override void OnModelCreating(ModelBuilder b)
     {

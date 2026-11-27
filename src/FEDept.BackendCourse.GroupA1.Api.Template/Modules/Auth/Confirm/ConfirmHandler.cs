@@ -36,33 +36,42 @@ public sealed class ConfirmHandler(
 
         if (!CodeProtector.Matches(code!, _codeOptions.KeyBytes, attempt.SecretHash))
         {
-            if (!await challenges.RegisterWrongAttemptAsync(
-                    attempt.Id, _codeOptions.MaxAttempts, ct))
-            {
-                logger.LogWarning("Confirm: attempt charge lost");
-                return ConfirmResult.InvalidCode;
-            }
+            return await ChargeWrongAttemptAsync(attempt, ct);
+        }
 
-            if (attempt.Attempts + 1 >= _codeOptions.MaxAttempts)
-            {
-                logger.LogWarning("Confirm: attempt limit reached, challenge consumed");
-                return ConfirmResult.AttemptsExhausted;
-            }
+        return await unitOfWork.InTransactionAsync(ct => ConfirmAttemptAsync(attempt, ct), ct);
+    }
 
-            logger.LogWarning("Confirm: code mismatch");
+    private async Task<ConfirmResult> ChargeWrongAttemptAsync(AttemptInfo attempt, CancellationToken ct)
+    {
+        if (!await challenges.RegisterWrongAttemptAsync(attempt.Id, _codeOptions.MaxAttempts, ct))
+        {
+            logger.LogWarning("Confirm: attempt charge lost");
+            return ConfirmResult.InvalidCode;
+        }
+
+        if (attempt.Attempts + 1 >= _codeOptions.MaxAttempts)
+        {
+            logger.LogWarning("Confirm: attempt limit reached, challenge consumed");
+            return ConfirmResult.AttemptsExhausted;
+        }
+
+        logger.LogWarning("Confirm: code mismatch");
+        return ConfirmResult.InvalidCode;
+    }
+
+    private async Task<ConfirmResult> ConfirmAttemptAsync(AttemptInfo attempt, CancellationToken ct)
+    {
+        ConfirmedUser? activated = await users.TryMarkActiveAsync(attempt.UserId, ct);
+        if (activated is null)
+        {
+            logger.LogWarning("Confirm: activation lost");
             return ConfirmResult.InvalidCode;
         }
 
         if (!await challenges.TryMarkConsumedAsync(attempt.Id, ct))
         {
             logger.LogWarning("Confirm: consume lost");
-            return ConfirmResult.InvalidCode;
-        }
-
-        ConfirmedUser? activated = await users.TryMarkActiveAsync(attempt.UserId, ct);
-        if (activated is null)
-        {
-            logger.LogWarning("Confirm: activation lost");
             return ConfirmResult.InvalidCode;
         }
 

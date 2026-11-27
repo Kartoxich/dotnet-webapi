@@ -70,8 +70,20 @@ internal sealed class FakeChallenges : IChallengeRepository
 internal sealed class FakeUnitOfWork : IUnitOfWork
 {
     public int SaveCount { get; private set; }
+    public int TransactionCount { get; private set; }
+    public int CommittedCount { get; private set; }
+
     public Task<int> SaveChangesAsync(CancellationToken ct = default)
     { SaveCount++; return Task.FromResult(1); }
+
+    public async Task<T> InTransactionAsync<T>(
+        Func<CancellationToken, Task<T>> work, CancellationToken ct)
+    {
+        TransactionCount++;
+        T result = await work(ct);
+        CommittedCount++;
+        return result;
+    }
 }
 
 internal sealed class FakeEmailSender : IEmailSender

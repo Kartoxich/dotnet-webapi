@@ -41,6 +41,57 @@ public class ConfirmHandlerTests
     }
 
     [Fact]
+    public async Task ConfirmAsync_CorrectCode_ConsumesAndActivatesInOneCommittedTransaction()
+    {
+        var c = new FakeChallenges { Attempt = Live(1) };
+        var w = new FakeUnitOfWork();
+
+        var r = await Build(new FakeUsers(), c, w).ConfirmAsync(AttemptId, CorrectCode, default);
+
+        Assert.Equal(ConfirmOutcome.Success, r.Outcome);
+        Assert.Equal(1, w.TransactionCount);
+        Assert.Equal(1, w.CommittedCount);
+        Assert.True(c.MarkConsumedCalled);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_LostActivation_ConsumesNothingAndSavesNothing()
+    {
+        var u = new FakeUsers { ActivationResult = false };
+        var c = new FakeChallenges { Attempt = Live(1) };
+        var w = new FakeUnitOfWork();
+
+        var r = await Build(u, c, w).ConfirmAsync(AttemptId, CorrectCode, default);
+
+        Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
+        Assert.False(c.MarkConsumedCalled);
+        Assert.Equal(0, w.SaveCount);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_WrongCode_OpensNoTransaction()
+    {
+        var w = new FakeUnitOfWork();
+
+        await Build(new FakeUsers(), new FakeChallenges { Attempt = Live(1) }, w)
+            .ConfirmAsync(AttemptId, "222222", default);
+
+        Assert.Equal(0, w.TransactionCount);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_AlreadyConsumed_SavesNothing()
+    {
+        var w = new FakeUnitOfWork();
+
+        await Build(new FakeUsers(),
+                new FakeChallenges { Attempt = Live(1), ConsumeResult = false }, w)
+            .ConfirmAsync(AttemptId, CorrectCode, default);
+
+        Assert.Equal(0, w.SaveCount);
+    }
+
+    [Fact]
     public async Task ConfirmAsync_Success_CarriesTheActivatedUserIdentity()
     {
         var u = new FakeUsers();
