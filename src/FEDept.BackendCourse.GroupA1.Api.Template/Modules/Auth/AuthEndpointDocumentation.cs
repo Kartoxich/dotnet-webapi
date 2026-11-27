@@ -1,0 +1,83 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
+using Microsoft.OpenApi;
+
+namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
+
+public static class AuthEndpointDocumentation
+{
+    private const string AuthTag = "auth";
+
+    private const string ValidationProblemSchema = "HttpValidationProblemDetails";
+
+    public static RouteHandlerBuilder WithRegistrationDocumentation(
+        this RouteHandlerBuilder builder) =>
+        builder
+            .WithTags(AuthTag)
+            .WithName("Register")
+            .WithSummary("Register a guest account")
+            .WithDescription(
+                "Creates an account for the given email and password. With confirmation " +
+                "required the account starts as pending and a code or a link is emailed; " +
+                "otherwise it is active immediately.")
+            .Produces<RegisterResponse>(StatusCodes.Status201Created)
+            .Produces<ConfirmationTicketResponse>(StatusCodes.Status202Accepted)
+            .Produces<ProblemDocument>(StatusCodes.Status400BadRequest)
+            .Produces<ProblemDocument>(StatusCodes.Status409Conflict)
+            .Produces<ProblemDocument>(StatusCodes.Status429TooManyRequests)
+            .Produces<ProblemDocument>(StatusCodes.Status503ServiceUnavailable)
+            .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema);
+
+    public static RouteHandlerBuilder WithConfirmationDocumentation(
+        this RouteHandlerBuilder builder) =>
+        builder
+            .WithTags(AuthTag)
+            .WithName("ConfirmRegistration")
+            .WithSummary("Confirm a pending registration")
+            .WithDescription(
+                "Confirms by a six-digit code sent with the attempt id, or by the token " +
+                "of a magic link. The secret is only ever compared, never returned. " +
+                "Opening a link with GET changes nothing: the client must POST the token.")
+            .Produces<ConfirmResponse>(StatusCodes.Status200OK)
+            .Produces<ProblemDocument>(StatusCodes.Status400BadRequest)
+            .Produces<ProblemDocument>(StatusCodes.Status429TooManyRequests)
+            .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema);
+
+    public static RouteHandlerBuilder WithResendDocumentation(
+        this RouteHandlerBuilder builder) =>
+        builder
+            .WithTags(AuthTag)
+            .WithName("ResendConfirmation")
+            .WithSummary("Send the confirmation email again")
+            .WithDescription(
+                "Issues a new code or link for a pending account. A new code replaces the " +
+                "previous one and restarts its TTL. Asking again sooner than the cooldown " +
+                "answers 429. An unknown or already active email gets the neutral answer, " +
+                "which never reveals whether the account exists.")
+            .Produces<ConfirmationTicketResponse>(StatusCodes.Status202Accepted)
+            .Produces<ProblemDocument>(StatusCodes.Status400BadRequest)
+            .Produces<ProblemDocument>(StatusCodes.Status429TooManyRequests)
+            .Produces<ProblemDocument>(StatusCodes.Status503ServiceUnavailable)
+            .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema);
+
+    private static RouteHandlerBuilder WithProblemSchema(
+        this RouteHandlerBuilder builder,
+        int statusCode,
+        string schema) =>
+        builder.AddOpenApiOperationTransformer((operation, _, _) =>
+        {
+            var key = statusCode.ToString();
+            if (operation.Responses is null || !operation.Responses.TryGetValue(key, out var response))
+            {
+                return Task.CompletedTask;
+            }
+
+            if (response.Content.TryGetValue("application/json", out var media))
+            {
+                media.Schema = new OpenApiSchemaReference(schema, null, null);
+            }
+
+            return Task.CompletedTask;
+        });
+}

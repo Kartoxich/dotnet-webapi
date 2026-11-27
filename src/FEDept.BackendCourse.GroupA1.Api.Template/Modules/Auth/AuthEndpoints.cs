@@ -10,12 +10,14 @@ public static class AuthEndpoints
     {
         app.MapPost("/auth/register", async (RegisterRequest request, RegisterHandler handler, CancellationToken ct) =>
                 RegisterResponses.From(await handler.RegisterAsync(request.Email, request.Password, ct)))
-            .RequireRateLimiting(AuthRateLimiting.RegisterPolicyName);
+            .RequireRateLimiting(AuthRateLimiting.RegisterPolicyName)
+            .WithRegistrationDocumentation();
 
         app.MapPost("/auth/register/confirm", async (ConfirmRequest request, ConfirmHandler handler, CancellationToken ct) =>
                 ConfirmResponses.From(
                     await handler.ConfirmAsync(request.AttemptId, request.Code, request.Token, ct)))
-            .RequireRateLimiting(AuthRateLimiting.ConfirmPolicyName);
+            .RequireRateLimiting(AuthRateLimiting.ConfirmPolicyName)
+            .WithConfirmationDocumentation();
 
         app.MapPost("/auth/register/resend", async (
                 ResendRequest request, ResendHandler handler, HttpContext http, CancellationToken ct) =>
@@ -30,6 +32,7 @@ public static class AuthEndpoints
 
                 return ResendResponses.From(result);
             })
-            .RequireRateLimiting(AuthRateLimiting.ResendPolicyName);
+            .RequireRateLimiting(AuthRateLimiting.ResendPolicyName)
+            .WithResendDocumentation();
     }
 }
