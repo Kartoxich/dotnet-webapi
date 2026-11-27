@@ -51,15 +51,16 @@ public class ResendHandlerTests
     }
 
     [Fact]
-    public async Task ResendAsync_Throttled_AcceptsButSendsNoMail()
+    public async Task ResendAsync_Throttled_IsThrottledAndSendsNoMail()
     {
         var mail = new FakeEmailSender();
         ResendResult r = await Build(new FakeUsers { IdByEmail = UserId },
             new FakeChallenges { IssueResult = CodeIssue.Throttled }, mail)
             .ResendAsync("user@example.com", CancellationToken.None);
 
-        Assert.Equal(ResendOutcome.Accepted, r.Outcome);
+        Assert.Equal(ResendOutcome.Throttled, r.Outcome);
         Assert.Null(r.Ticket);
+        Assert.Equal(TimeSpan.FromSeconds(60), r.RetryAfter);
         Assert.Empty(mail.Sent);
     }
 
@@ -107,6 +108,30 @@ public class ResendHandlerTests
             .ResendAsync("user@example.com", default);
 
         Assert.Equal(0, w.SaveCount);
+    }
+
+    [Fact]
+    public async Task ResendAsync_UnknownAccount_IsNeverThrottled()
+    {
+        ResendResult unknown = await Build(new FakeUsers { IdByEmail = UserId, Pending = false },
+                new FakeChallenges { IssueResult = CodeIssue.Throttled })
+            .ResendAsync("ghost@example.com", default);
+
+        Assert.Equal(ResendOutcome.Accepted, unknown.Outcome);
+        Assert.Null(unknown.Ticket);
+    }
+
+    [Fact]
+    public async Task ResendAsync_Throttled_DoesNotSayWhetherMailWentOut()
+    {
+        var mail = new FakeEmailSender();
+
+        ResendResult r = await Build(new FakeUsers { IdByEmail = UserId },
+                new FakeChallenges { IssueResult = CodeIssue.Throttled }, mail)
+            .ResendAsync("user@example.com", default);
+
+        Assert.Equal(ResendOutcome.Throttled, r.Outcome);
+        Assert.Empty(mail.Sent);
     }
 
     [Fact]

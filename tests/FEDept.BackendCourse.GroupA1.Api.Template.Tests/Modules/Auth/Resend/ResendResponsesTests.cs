@@ -44,6 +44,16 @@ public class ResendResponsesTests
     }
 
     [Fact]
+    public void From_Throttled_Is429WithTheResendRateLimitType()
+    {
+        var result = ResendResponses.From(ResendResult.Throttled(TimeSpan.FromSeconds(60)));
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, problem.StatusCode);
+        Assert.Equal(AuthErrorTypes.ResendRateLimit, problem.ProblemDetails.Type);
+    }
+
+    [Fact]
     public void From_InvalidRequest_IsAValidationProblem()
     {
         var result = ResendResponses.From(ResendResult.InvalidRequest(

@@ -10,6 +10,8 @@ public static class ResendResponses
         ResendOutcome.Accepted
             => Results.Accepted(value: ConfirmationTicketResponses.Neutral()),
 
+        ResendOutcome.Throttled => ResendError.Throttled(),
+
         ResendOutcome.MailFailed => MailFailure.Response(),
 
         ResendOutcome.InvalidRequest when result.Errors is { } errors

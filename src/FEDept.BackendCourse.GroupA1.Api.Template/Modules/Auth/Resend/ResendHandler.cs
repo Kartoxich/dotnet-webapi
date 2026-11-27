@@ -48,7 +48,7 @@ public sealed class ResendHandler(
         if (issued == CodeIssue.Throttled)
         {
             logger.LogInformation("Resend: throttled for {UserId}", userId);
-            return ResendResult.Accepted;
+            return ResendResult.Throttled(resendAfter);
         }
 
         var message = new ConfirmationMessage(
