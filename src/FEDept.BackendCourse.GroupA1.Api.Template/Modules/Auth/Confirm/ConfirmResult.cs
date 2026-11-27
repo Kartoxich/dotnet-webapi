@@ -10,11 +10,15 @@ public enum ConfirmOutcome
 
 public sealed record ConfirmResult(
     ConfirmOutcome Outcome,
+    Guid? Id = null,
+    string? Email = null,
     IDictionary<string, string[]>? Errors = null)
 {
-    public static readonly ConfirmResult Success = new(ConfirmOutcome.Success);
+    public static ConfirmResult Success(Guid id, string email)
+        => new(ConfirmOutcome.Success, id, email);
+
     public static readonly ConfirmResult InvalidCode = new(ConfirmOutcome.InvalidCode);
     public static readonly ConfirmResult AttemptsExhausted = new(ConfirmOutcome.AttemptsExhausted);
     public static ConfirmResult InvalidRequest(IDictionary<string, string[]> e)
-        => new(ConfirmOutcome.InvalidRequest, e);
+        => new(ConfirmOutcome.InvalidRequest, Errors: e);
 }

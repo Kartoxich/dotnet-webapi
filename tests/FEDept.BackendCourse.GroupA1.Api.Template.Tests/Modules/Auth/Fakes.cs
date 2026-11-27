@@ -14,6 +14,7 @@ internal sealed class FakeUsers : IUserRepository
     public UserStatus? CreatedStatus { get; private set; }
     public bool FindCalled { get; private set; }
     public Guid? ActivatedId { get; private set; }
+    public bool ActivationResult { get; init; } = true;
 
     public Task<Guid> CreateAsync(string e, string p, UserStatus status, CancellationToken ct)
     { CreatedEmail = e; CreatedHash = p; CreatedStatus = status; return Task.FromResult(CreatedId); }
@@ -21,8 +22,13 @@ internal sealed class FakeUsers : IUserRepository
     { FindCalled = true; return Task.FromResult(IdByEmail); }
     public Task<Guid?> FindPendingIdByEmailAsync(string e, CancellationToken ct)
     { FindCalled = true; return Task.FromResult(Pending ? IdByEmail : null); }
-    public Task<bool> TryMarkActiveAsync(Guid id, CancellationToken ct)
-    { ActivatedId = id; return Task.FromResult(true); }
+    public Task<ConfirmedUser?> TryMarkActiveAsync(Guid id, CancellationToken ct)
+    {
+        ActivatedId = id;
+        return Task.FromResult(ActivationResult
+            ? new ConfirmedUser(id, $"{id:N}@example.com")
+            : null);
+    }
 }
 
 internal sealed class FakePasswordHasher : IPasswordHasher

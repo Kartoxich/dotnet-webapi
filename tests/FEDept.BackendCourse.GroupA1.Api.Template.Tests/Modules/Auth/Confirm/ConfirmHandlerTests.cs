@@ -41,6 +41,33 @@ public class ConfirmHandlerTests
     }
 
     [Fact]
+    public async Task ConfirmAsync_Success_CarriesTheActivatedUserIdentity()
+    {
+        var u = new FakeUsers();
+
+        var r = await Build(u, new FakeChallenges { Attempt = Live(1) }, new FakeUnitOfWork())
+            .ConfirmAsync(AttemptId, CorrectCode, default);
+
+        Assert.Equal(ConfirmOutcome.Success, r.Outcome);
+        Assert.Equal(UserId, r.Id);
+        Assert.Equal($"{UserId:N}@example.com", r.Email);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_ActivationLost_ReturnsInvalidCode_AndSavesNothing()
+    {
+        var u = new FakeUsers { ActivationResult = false };
+        var w = new FakeUnitOfWork();
+
+        var r = await Build(u, new FakeChallenges { Attempt = Live(1) }, w)
+            .ConfirmAsync(AttemptId, CorrectCode, default);
+
+        Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
+        Assert.Null(r.Id);
+        Assert.Equal(0, w.SaveCount);
+    }
+
+    [Fact]
     public async Task ConfirmAsync_FindsTheAttemptByIdAndNeverLooksUpByEmail()
     {
         var u = new FakeUsers();

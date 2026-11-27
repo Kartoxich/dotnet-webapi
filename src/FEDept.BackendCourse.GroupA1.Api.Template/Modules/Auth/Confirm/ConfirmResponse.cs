@@ -1,12 +1,17 @@
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
-public sealed record ConfirmResponse(string Status);
+public sealed record ConfirmResponse(
+    Guid Id,
+    string Email,
+    string Status);
 
 public static class ConfirmResponses
 {
     public static IResult From(ConfirmResult r) => r.Outcome switch
     {
-        ConfirmOutcome.Success => TypedResults.Ok(new ConfirmResponse("active")),
+        ConfirmOutcome.Success when r.Id is { } id && r.Email is { } email
+            => TypedResults.Ok(new ConfirmResponse(id, email, UserStatus.Active.ToColumn())),
+
         ConfirmOutcome.AttemptsExhausted => ConfirmError.AttemptsExhausted(),
         ConfirmOutcome.InvalidCode => ConfirmError.InvalidCode(),
 

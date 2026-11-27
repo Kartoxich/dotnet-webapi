@@ -59,13 +59,14 @@ public sealed class ConfirmHandler(
             return ConfirmResult.InvalidCode;
         }
 
-        if (!await users.TryMarkActiveAsync(attempt.UserId, ct))
+        ConfirmedUser? activated = await users.TryMarkActiveAsync(attempt.UserId, ct);
+        if (activated is null)
         {
             logger.LogWarning("Confirm: activation lost");
             return ConfirmResult.InvalidCode;
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        return ConfirmResult.Success;
+        return ConfirmResult.Success(activated.Id, activated.Email);
     }
 }
