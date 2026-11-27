@@ -13,10 +13,12 @@ public sealed class ResendHandler(
     IUnitOfWork unitOfWork,
     IOptions<CodeOptions> codeOptions,
     IOptions<ResendOptions> resendOptions,
+    IOptions<RegistrationOptions> registrationOptions,
     ILogger<ResendHandler> logger)
 {
     private readonly CodeOptions _codeOptions = codeOptions.Value;
     private readonly ResendOptions _resendOptions = resendOptions.Value;
+    private readonly RegistrationOptions _registrationOptions = registrationOptions.Value;
 
     public async Task<ResendResult> ResendAsync(string? email, CancellationToken ct)
     {
@@ -37,22 +39,19 @@ public sealed class ResendHandler(
             return ResendResult.Accepted;
         }
 
-        var (code, hash) = ConfirmationCode.New(_codeOptions.KeyBytes);
-        DateTimeOffset expiresAt = DateTimeOffset.UtcNow.AddMinutes(_codeOptions.TtlMinutes);
-        var ttl = TimeSpan.FromMinutes(_codeOptions.TtlMinutes);
-        var resendAfter = TimeSpan.FromSeconds(_resendOptions.CooldownSeconds);
+        ChallengeMethod method = ConfirmationChallenge.FromConfig(_registrationOptions.Method);
+
+        (ConfirmationMessage message, byte[] hash) = ConfirmationChallenge.New(
+            normalized, userId.Value, method, _codeOptions, _resendOptions);
 
         CodeIssue issued = await challenges.IssueAsync(
-            userId.Value, hash, expiresAt, resendAfter, ct);
+            userId.Value, method, hash, message.ExpiresAt, message.ResendAfter, ct);
 
         if (issued == CodeIssue.Throttled)
         {
             logger.LogInformation("Resend: throttled for {UserId}", userId);
-            return ResendResult.Throttled(resendAfter);
+            return ResendResult.Throttled(message.ResendAfter);
         }
-
-        var message = new ConfirmationMessage(
-            normalized, ChallengeMethod.Otp, code, userId.Value, expiresAt, ttl, resendAfter);
 
         try
         {

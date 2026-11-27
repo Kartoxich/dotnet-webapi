@@ -21,19 +21,42 @@ public class RegisterHandlerTests
     private static readonly IOptions<ResendOptions> ResendOpts = Microsoft.Extensions.Options.Options.Create(
         new ResendOptions { CooldownSeconds = 60, PerMinute = 5 });
 
-    private static IOptions<RegistrationOptions> RegistrationOpts(bool requireConfirmation) =>
+    private static IOptions<RegistrationOptions> RegistrationOpts(
+        bool requireConfirmation, string method = "otp") =>
         Microsoft.Extensions.Options.Options.Create(
-            new RegistrationOptions { PerMinute = 5, RequireConfirmation = requireConfirmation });
+            new RegistrationOptions
+            {
+                PerMinute = 5, RequireConfirmation = requireConfirmation, Method = method,
+            });
 
     private static RegisterHandler Build(
         FakeUsers u,
         FakeEmailSender mail,
         FakeChallenges? c = null,
         FakeUnitOfWork? w = null,
-        bool requireConfirmation = true) =>
+        bool requireConfirmation = true,
+        string method = "otp") =>
         new(u, c ?? new FakeChallenges(), new FakePasswordHasher(), mail,
             w ?? new FakeUnitOfWork(), Options, ResendOpts,
-            RegistrationOpts(requireConfirmation), NullLogger<RegisterHandler>.Instance);
+            RegistrationOpts(requireConfirmation, method), NullLogger<RegisterHandler>.Instance);
+
+    [Fact]
+    public async Task RegisterAsync_MagicLink_SendsALinkAndNoAttemptId()
+    {
+        var mail = new FakeEmailSender();
+        var c = new FakeChallenges();
+
+        RegisterResult r = await Build(new FakeUsers(), mail, c, method: "magic_link")
+            .RegisterAsync("user@example.com", "secret12", default);
+
+        Assert.Equal(RegisterOutcome.Pending, r.Outcome);
+        Assert.Equal(ChallengeMethod.MagicLink, c.LastMethod);
+        Assert.Equal(ChallengeMethod.MagicLink, mail.Sent[0].Method);
+        Assert.Null(mail.Sent[0].AttemptId);
+        Assert.DoesNotContain('+', mail.Sent[0].Secret);
+        Assert.DoesNotContain('/', mail.Sent[0].Secret);
+        Assert.Equal(Guid.Empty, r.Ticket!.AttemptId);
+    }
 
     [Fact]
     public async Task RegisterAsync_MailsOneMessageCarryingEverythingTheSenderNeeds()

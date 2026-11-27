@@ -6,12 +6,17 @@ public sealed record ConfirmationMessage(
     string Email,
     ChallengeMethod Method,
     string Secret,
-    Guid AttemptId,
+    Guid? AttemptId,
     DateTimeOffset ExpiresAt,
     TimeSpan Ttl,
     TimeSpan ResendAfter)
 {
-    public ConfirmationTicket Ticket => new(Method, AttemptId, ExpiresAt, Ttl, ResendAfter);
+    public ConfirmationTicket Ticket => new(
+        Method,
+        AttemptId ?? Guid.Empty,
+        ExpiresAt,
+        Ttl,
+        ResendAfter);
 }
 
 public sealed record ConfirmationTicket(

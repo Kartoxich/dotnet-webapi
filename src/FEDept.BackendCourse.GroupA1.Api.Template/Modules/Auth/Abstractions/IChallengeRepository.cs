@@ -6,12 +6,15 @@ public interface IChallengeRepository
 {
     Task<CodeIssue> IssueAsync(
         Guid userId,
+        ChallengeMethod method,
         byte[] secretHash,
         DateTimeOffset expiresAt,
         TimeSpan cooldown,
         CancellationToken ct);
 
     Task<AttemptInfo?> FindLiveAsync(Guid attemptId, CancellationToken ct);
+
+    Task<AttemptInfo?> FindLiveBySecretHashAsync(byte[] secretHash, CancellationToken ct);
 
     Task<bool> RegisterWrongAttemptAsync(Guid attemptId, int maxAttempts, CancellationToken ct);
 

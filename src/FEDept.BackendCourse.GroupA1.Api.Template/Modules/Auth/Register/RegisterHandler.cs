@@ -49,15 +49,13 @@ public sealed class RegisterHandler(
             return RegisterResult.Created(userId, normalized);
         }
 
-        var (code, hash) = ConfirmationCode.New(_codeOptions.KeyBytes);
-        DateTimeOffset expiresAt = DateTimeOffset.UtcNow.AddMinutes(_codeOptions.TtlMinutes);
-        var ttl = TimeSpan.FromMinutes(_codeOptions.TtlMinutes);
-        var resendAfter = TimeSpan.FromSeconds(_resendOptions.CooldownSeconds);
+        ChallengeMethod method = ConfirmationChallenge.FromConfig(_registrationOptions.Method);
 
-        await challenges.IssueAsync(userId, hash, expiresAt, TimeSpan.Zero, ct);
+        (ConfirmationMessage message, byte[] hash) = ConfirmationChallenge.New(
+            normalized, userId, method, _codeOptions, _resendOptions);
 
-        var message = new ConfirmationMessage(
-            normalized, ChallengeMethod.Otp, code, userId, expiresAt, ttl, resendAfter);
+        await challenges.IssueAsync(
+            userId, method, hash, message.ExpiresAt, TimeSpan.Zero, ct);
 
         try
         {

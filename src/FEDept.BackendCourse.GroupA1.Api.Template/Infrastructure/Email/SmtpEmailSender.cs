@@ -42,8 +42,9 @@ public sealed class SmtpEmailSender(
 
             ChallengeMethod.MagicLink => (
                 "Confirm your email",
-                $"Open this page and confirm your account:\r\n" +
-                $"{_emailOptions.ConfirmationLinkBaseUrl}?token={Uri.EscapeDataString(message.Secret)}\r\n\r\n" +
+                $"Your confirmation token is {message.Secret}.\r\n\r\n" +
+                $"Open this page and enter it:\r\n" +
+                $"{_emailOptions.ConfirmationLinkBaseUrl}\r\n\r\n" +
                 $"It expires in {message.Ttl.TotalMinutes:0} minutes.\r\n\r\n" +
                 "If you did not request this, ignore this email."),
 

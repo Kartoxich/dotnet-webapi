@@ -42,6 +42,8 @@ public static class OptionsRegistration
         services.AddOptions<RegistrationOptions>()
             .Bind(config.GetSection(RegistrationSection))
             .Validate(o => o.PerMinute > 0, $"{RegistrationSection}:PerMinute must be positive.")
+            .Validate(o => o.Method is "otp" or "magic_link",
+                $"{RegistrationSection}:Method must be one of: otp, magic_link.")
             .ValidateOnStart();
 
         services.AddOptions<EmailOptions>()

@@ -1,5 +1,6 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using Microsoft.Extensions.Options;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
@@ -13,14 +14,44 @@ public sealed class ConfirmHandler(
 {
     private readonly CodeOptions _codeOptions = codeOptions.Value;
 
-    public async Task<ConfirmResult> ConfirmAsync(Guid? attemptId, string? code, CancellationToken ct)
+    public async Task<ConfirmResult> ConfirmAsync(
+        Guid? attemptId, string? code, string? token, CancellationToken ct)
     {
-        if (ConfirmValidator.Validate(attemptId, code) is { } errors)
+        if (ConfirmValidator.Validate(attemptId, code, token) is { } errors)
         {
             logger.LogWarning("Confirm rejected: {Fields}", string.Join(",", errors.Keys));
             return ConfirmResult.InvalidRequest(errors);
         }
 
+        return token is not null
+            ? await ConfirmByTokenAsync(token, ct)
+            : await ConfirmByCodeAsync(attemptId, code!, ct);
+    }
+
+    private async Task<ConfirmResult> ConfirmByTokenAsync(string token, CancellationToken ct)
+    {
+        byte[]? raw = ConfirmationToken.Decode(token);
+        if (raw is null)
+        {
+            logger.LogWarning("Confirm: token is not a valid encoding");
+            return ConfirmResult.InvalidCode;
+        }
+
+        AttemptInfo? attempt = await challenges.FindLiveBySecretHashAsync(
+            CodeProtector.ProtectBytes(raw, _codeOptions.KeyBytes), ct);
+
+        if (attempt is null)
+        {
+            logger.LogWarning("Confirm: no live attempt for the given token");
+            return ConfirmResult.InvalidCode;
+        }
+
+        return await unitOfWork.InTransactionAsync(ct => ConfirmAttemptAsync(attempt, ct), ct);
+    }
+
+    private async Task<ConfirmResult> ConfirmByCodeAsync(
+        Guid? attemptId, string code, CancellationToken ct)
+    {
         AttemptInfo? attempt = await challenges.FindLiveAsync(attemptId!.Value, ct);
         if (attempt is null)
         {
@@ -34,7 +65,7 @@ public sealed class ConfirmHandler(
             return ConfirmResult.AttemptsExhausted;
         }
 
-        if (!CodeProtector.Matches(code!, _codeOptions.KeyBytes, attempt.SecretHash))
+        if (!CodeProtector.Matches(code, _codeOptions.KeyBytes, attempt.SecretHash))
         {
             return await ChargeWrongAttemptAsync(attempt, ct);
         }

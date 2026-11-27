@@ -21,10 +21,15 @@ public class ResendHandlerTests
     private static readonly IOptions<ResendOptions> ResendOpts = Microsoft.Extensions.Options.Options.Create(
         new ResendOptions { CooldownSeconds = 60, PerMinute = 5 });
 
+    private static IOptions<RegistrationOptions> RegistrationOpts(string method) =>
+        Microsoft.Extensions.Options.Options.Create(
+            new RegistrationOptions { PerMinute = 5, RequireConfirmation = true, Method = method });
+
     private static ResendHandler Build(
-        FakeUsers u, FakeChallenges c, FakeEmailSender? mail = null, FakeUnitOfWork? w = null) =>
+        FakeUsers u, FakeChallenges c, FakeEmailSender? mail = null, FakeUnitOfWork? w = null,
+        string method = "otp") =>
         new(u, c, mail ?? new FakeEmailSender(), w ?? new FakeUnitOfWork(),
-            Options, ResendOpts, NullLogger<ResendHandler>.Instance);
+            Options, ResendOpts, RegistrationOpts(method), NullLogger<ResendHandler>.Instance);
 
     [Fact]
     public async Task ResendAsync_Issued_MailsExactlyOnceWithSixDigits()
@@ -80,7 +85,7 @@ public class ResendHandlerTests
     {
         ResendResult r = await new ResendHandler(new FakeUsers { IdByEmail = UserId },
             new FakeChallenges(), new BrokenEmailSender(), new FakeUnitOfWork(),
-            Options, ResendOpts, NullLogger<ResendHandler>.Instance)
+            Options, ResendOpts, RegistrationOpts("otp"), NullLogger<ResendHandler>.Instance)
             .ResendAsync("user@example.com", default);
 
         Assert.Equal(ResendOutcome.MailFailed, r.Outcome);
@@ -108,6 +113,40 @@ public class ResendHandlerTests
             .ResendAsync("user@example.com", default);
 
         Assert.Equal(0, w.SaveCount);
+    }
+
+    [Fact]
+    public async Task ResendAsync_MagicLink_MailsAUrlSafeTokenAndReportsTheMethod()
+    {
+        var mail = new FakeEmailSender();
+        var c = new FakeChallenges();
+
+        ResendResult r = await Build(new FakeUsers { IdByEmail = UserId }, c, mail, method: "magic_link")
+            .ResendAsync("user@example.com", default);
+
+        Assert.Equal(ResendOutcome.Accepted, r.Outcome);
+        Assert.Equal(ChallengeMethod.MagicLink, c.LastMethod);
+        Assert.Equal(ChallengeMethod.MagicLink, mail.Sent[0].Method);
+        Assert.Equal(ChallengeMethod.MagicLink, r.Ticket!.Method);
+        Assert.Null(mail.Sent[0].AttemptId);
+        Assert.DoesNotContain('+', mail.Sent[0].Secret);
+        Assert.DoesNotContain('/', mail.Sent[0].Secret);
+        Assert.Equal(43, mail.Sent[0].Secret.Length);
+    }
+
+    [Fact]
+    public async Task ResendAsync_Code_MailsSixDigitsAndKeepsTheAttemptId()
+    {
+        var mail = new FakeEmailSender();
+        var c = new FakeChallenges();
+
+        ResendResult r = await Build(new FakeUsers { IdByEmail = UserId }, c, mail)
+            .ResendAsync("user@example.com", default);
+
+        Assert.Equal(ChallengeMethod.Otp, c.LastMethod);
+        Assert.Matches("^[0-9]{6}$", mail.Sent[0].Secret);
+        Assert.Equal(UserId, mail.Sent[0].AttemptId);
+        Assert.Equal(UserId, r.Ticket!.AttemptId);
     }
 
     [Fact]

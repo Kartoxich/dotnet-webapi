@@ -10,7 +10,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
 {
     public async Task<CodeIssue> IssueAsync(
-        Guid userId, byte[] secretHash, DateTimeOffset expiresAt,
+        Guid userId, ChallengeMethod method, byte[] secretHash, DateTimeOffset expiresAt,
         TimeSpan cooldown, CancellationToken ct)
     {
         await using IDbContextTransaction tx = await db.Database.BeginTransactionAsync(ct);
@@ -21,6 +21,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.LastSentAt, now)
                 .SetProperty(c => c.SecretHash, secretHash)
+                .SetProperty(c => c.Method, c => method)
                 .SetProperty(c => c.ExpiresAt, expiresAt)
                 .SetProperty(c => c.Attempts, 0), ct);
 
@@ -43,7 +44,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
         {
             UserId = userId,
             SecretHash = secretHash,
-            Method = ChallengeMethod.Otp,
+            Method = method,
             ExpiresAt = expiresAt,
             Attempts = 0,
             LastSentAt = now,
@@ -70,6 +71,16 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
 
         return await db.RegistrationChallenges.AsNoTracking()
             .Where(c => c.Id == attemptId && c.ConsumedAt == null && c.ExpiresAt > now)
+            .Select(c => new AttemptInfo(c.Id, c.UserId, c.SecretHash, c.Attempts))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<AttemptInfo?> FindLiveBySecretHashAsync(byte[] secretHash, CancellationToken ct)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        return await db.RegistrationChallenges.AsNoTracking()
+            .Where(c => c.SecretHash == secretHash && c.ConsumedAt == null && c.ExpiresAt > now)
             .Select(c => new AttemptInfo(c.Id, c.UserId, c.SecretHash, c.Attempts))
             .FirstOrDefaultAsync(ct);
     }

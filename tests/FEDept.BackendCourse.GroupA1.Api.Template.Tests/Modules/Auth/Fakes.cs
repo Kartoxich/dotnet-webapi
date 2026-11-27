@@ -1,4 +1,5 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
 
@@ -48,9 +49,28 @@ internal sealed class FakeChallenges : IChallengeRepository
     public int? LastMaxAttempts { get; private set; }
     public TimeSpan? LastCooldown { get; private set; }
     public Guid? LastAttemptId { get; private set; }
+    public ChallengeMethod? LastMethod { get; private set; }
+    public byte[]? LastSecretHash { get; private set; }
 
-    public Task<CodeIssue> IssueAsync(Guid u, byte[] h, DateTimeOffset e, TimeSpan c, CancellationToken ct)
-    { IssueCalls++; LastCooldown = c; return Task.FromResult(IssueResult); }
+    public byte[]? SecretHash { get; init; }
+
+    public Task<CodeIssue> IssueAsync(
+        Guid u, ChallengeMethod m, byte[] h, DateTimeOffset e, TimeSpan c, CancellationToken ct)
+    {
+        IssueCalls++;
+        LastCooldown = c;
+        LastMethod = m;
+        LastSecretHash = h;
+        return Task.FromResult(IssueResult);
+    }
+
+    public Task<AttemptInfo?> FindLiveBySecretHashAsync(byte[] hash, CancellationToken ct)
+    {
+        LastSecretHash = hash;
+        return Task.FromResult(SecretHash is null || hash.AsSpan().SequenceEqual(SecretHash)
+            ? Attempt
+            : null);
+    }
 
     public Task<AttemptInfo?> FindLiveAsync(Guid attemptId, CancellationToken ct)
     { LastAttemptId = attemptId; return Task.FromResult(Attempt); }

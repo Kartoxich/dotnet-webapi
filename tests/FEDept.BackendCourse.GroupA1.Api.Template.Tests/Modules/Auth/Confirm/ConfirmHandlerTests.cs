@@ -2,6 +2,7 @@ using System.Text;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -33,7 +34,7 @@ public class ConfirmHandlerTests
         var w = new FakeUnitOfWork();
 
         var r = await Build(u, new FakeChallenges { Attempt = Live(1) }, w)
-            .ConfirmAsync(AttemptId, CorrectCode, default);
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.Success, r.Outcome);
         Assert.Equal(UserId, u.ActivatedId);
@@ -46,7 +47,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = Live(1) };
         var w = new FakeUnitOfWork();
 
-        var r = await Build(new FakeUsers(), c, w).ConfirmAsync(AttemptId, CorrectCode, default);
+        var r = await Build(new FakeUsers(), c, w).ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.Success, r.Outcome);
         Assert.Equal(1, w.TransactionCount);
@@ -61,7 +62,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = Live(1) };
         var w = new FakeUnitOfWork();
 
-        var r = await Build(u, c, w).ConfirmAsync(AttemptId, CorrectCode, default);
+        var r = await Build(u, c, w).ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
         Assert.False(c.MarkConsumedCalled);
@@ -74,7 +75,7 @@ public class ConfirmHandlerTests
         var w = new FakeUnitOfWork();
 
         await Build(new FakeUsers(), new FakeChallenges { Attempt = Live(1) }, w)
-            .ConfirmAsync(AttemptId, "222222", default);
+            .ConfirmAsync(AttemptId, "222222", null, default);
 
         Assert.Equal(0, w.TransactionCount);
     }
@@ -86,7 +87,7 @@ public class ConfirmHandlerTests
 
         await Build(new FakeUsers(),
                 new FakeChallenges { Attempt = Live(1), ConsumeResult = false }, w)
-            .ConfirmAsync(AttemptId, CorrectCode, default);
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(0, w.SaveCount);
     }
@@ -97,7 +98,7 @@ public class ConfirmHandlerTests
         var u = new FakeUsers();
 
         var r = await Build(u, new FakeChallenges { Attempt = Live(1) }, new FakeUnitOfWork())
-            .ConfirmAsync(AttemptId, CorrectCode, default);
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.Success, r.Outcome);
         Assert.Equal(UserId, r.Id);
@@ -111,7 +112,7 @@ public class ConfirmHandlerTests
         var w = new FakeUnitOfWork();
 
         var r = await Build(u, new FakeChallenges { Attempt = Live(1) }, w)
-            .ConfirmAsync(AttemptId, CorrectCode, default);
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
         Assert.Null(r.Id);
@@ -124,7 +125,7 @@ public class ConfirmHandlerTests
         var u = new FakeUsers();
         var c = new FakeChallenges { Attempt = Live(1) };
 
-        await Build(u, c, new FakeUnitOfWork()).ConfirmAsync(AttemptId, CorrectCode, default);
+        await Build(u, c, new FakeUnitOfWork()).ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(AttemptId, c.LastAttemptId);
         Assert.False(u.FindCalled);
@@ -137,7 +138,7 @@ public class ConfirmHandlerTests
         var w = new FakeUnitOfWork();
 
         var r = await Build(u, new FakeChallenges { Attempt = Live(1) }, w)
-            .ConfirmAsync(AttemptId, "222222", default);
+            .ConfirmAsync(AttemptId, "222222", null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
         Assert.Null(u.ActivatedId);
@@ -150,7 +151,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = Live(5) };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(AttemptId, CorrectCode, default);
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.AttemptsExhausted, r.Outcome);
         Assert.False(c.MarkConsumedCalled);
@@ -162,7 +163,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = Live(6) };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(AttemptId, CorrectCode, default);
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.AttemptsExhausted, r.Outcome);
         Assert.Equal(0, c.WrongAttemptCalls);
@@ -175,7 +176,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = Live(1) };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(AttemptId, "222222", default);
+            .ConfirmAsync(AttemptId, "222222", null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
         Assert.Equal(1, c.WrongAttemptCalls);
@@ -189,7 +190,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = Live(4) };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(AttemptId, "222222", default);
+            .ConfirmAsync(AttemptId, "222222", null, default);
 
         Assert.Equal(ConfirmOutcome.AttemptsExhausted, r.Outcome);
         Assert.Equal(1, c.WrongAttemptCalls);
@@ -201,7 +202,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = Live(1) };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(AttemptId, CorrectCode, default);
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.Success, r.Outcome);
         Assert.Equal(0, c.WrongAttemptCalls);
@@ -213,7 +214,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = Live(1), ChargeResult = false };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(AttemptId, "222222", default);
+            .ConfirmAsync(AttemptId, "222222", null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
     }
@@ -225,7 +226,7 @@ public class ConfirmHandlerTests
 
         var r = await Build(new FakeUsers(),
             new FakeChallenges { Attempt = Live(1), ConsumeResult = false }, w)
-            .ConfirmAsync(AttemptId, CorrectCode, default);
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
         Assert.Equal(0, w.SaveCount);
@@ -237,7 +238,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = null };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(Guid.NewGuid(), CorrectCode, default);
+            .ConfirmAsync(Guid.NewGuid(), CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
         Assert.Equal(0, c.WrongAttemptCalls);
@@ -250,7 +251,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = null };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(AttemptId, CorrectCode, default);
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
         Assert.Equal(0, c.WrongAttemptCalls);
@@ -263,7 +264,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = Live(1) };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(AttemptId, "12ab6", default);
+            .ConfirmAsync(AttemptId, "12ab6", null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidRequest, r.Outcome);
         Assert.NotNull(r.Errors);
@@ -276,7 +277,7 @@ public class ConfirmHandlerTests
         var c = new FakeChallenges { Attempt = Live(1) };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(null, CorrectCode, default);
+            .ConfirmAsync(null, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidRequest, r.Outcome);
         Assert.NotNull(r.Errors);
@@ -285,11 +286,83 @@ public class ConfirmHandlerTests
     }
 
     [Fact]
+    public async Task ConfirmAsync_Token_ActivatesTheAttemptFoundByItsHash()
+    {
+        byte[] raw = ConfirmationToken.New();
+        byte[] stored = CodeProtector.ProtectBytes(raw, Encoding.UTF8.GetBytes(CodeKey));
+        var u = new FakeUsers();
+        var c = new FakeChallenges { Attempt = Live(0), SecretHash = stored };
+        var w = new FakeUnitOfWork();
+
+        var r = await Build(u, c, w)
+            .ConfirmAsync(null, null, ConfirmationToken.Encode(raw), default);
+
+        Assert.Equal(ConfirmOutcome.Success, r.Outcome);
+        Assert.Equal(UserId, u.ActivatedId);
+        Assert.True(c.MarkConsumedCalled);
+        Assert.Equal(1, w.SaveCount);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_UnknownToken_IsInvalidCode_AndSpendsNothing()
+    {
+        var c = new FakeChallenges
+        {
+            Attempt = Live(0),
+            SecretHash = CodeProtector.ProtectBytes(
+                ConfirmationToken.New(), Encoding.UTF8.GetBytes(CodeKey)),
+        };
+
+        var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
+            .ConfirmAsync(null, null, ConfirmationToken.Encode(ConfirmationToken.New()), default);
+
+        Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
+        Assert.Equal(0, c.WrongAttemptCalls);
+        Assert.False(c.MarkConsumedCalled);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_TokenIsNotBase64_IsInvalidCode_WithoutTouchingDatabase()
+    {
+        var c = new FakeChallenges { Attempt = Live(0) };
+
+        var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
+            .ConfirmAsync(null, null, "not a token!", default);
+
+        Assert.Equal(ConfirmOutcome.InvalidCode, r.Outcome);
+        Assert.Null(c.LastSecretHash);
+        Assert.False(c.MarkConsumedCalled);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_EmptyToken_IsInvalidRequest()
+    {
+        var r = await Build(new FakeUsers(), new FakeChallenges { Attempt = Live(0) },
+                new FakeUnitOfWork())
+            .ConfirmAsync(null, null, "", default);
+
+        Assert.Equal(ConfirmOutcome.InvalidRequest, r.Outcome);
+        Assert.Contains("token", r.Errors!.Keys);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_CodeRequest_CarriesNoToken()
+    {
+        var c = new FakeChallenges { Attempt = Live(1) };
+
+        var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
+
+        Assert.Equal(ConfirmOutcome.Success, r.Outcome);
+        Assert.Null(c.SecretHash);
+    }
+
+    [Fact]
     public async Task ConfirmAsync_EmptyAttemptId_IsInvalidRequest()
     {
         var r = await Build(new FakeUsers(), new FakeChallenges { Attempt = Live(1) },
                 new FakeUnitOfWork())
-            .ConfirmAsync(Guid.Empty, CorrectCode, default);
+            .ConfirmAsync(Guid.Empty, CorrectCode, null, default);
 
         Assert.Equal(ConfirmOutcome.InvalidRequest, r.Outcome);
         Assert.Contains("attemptId", r.Errors!.Keys);
