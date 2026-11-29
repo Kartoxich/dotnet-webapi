@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 
-public sealed class UserRepository(AppDbContext db) : IUserRepository
+public sealed class UserRepository(AppDbContext db)
+    : IUserRegistrationRepository, IUserActivationRepository, IUserLookupRepository
 {
     public Task<Guid> AddAsync(User user, CancellationToken ct)
     {

@@ -6,11 +6,13 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
 
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 
-internal sealed class FakeUsers : IUserRepository
+internal sealed class FakeUsers
+    : IUserRegistrationRepository, IUserActivationRepository, IUserLookupRepository
 {
     public Guid? IdByEmail { get; init; }
     public bool Pending { get; init; } = true;
     public Guid CreatedId { get; } = Guid.NewGuid();
+    public Guid AddedId { get; private set; }
     public string? CreatedEmail { get; private set; }
     public string? CreatedHash { get; private set; }
     public UserStatus? CreatedStatus { get; private set; }
@@ -22,10 +24,11 @@ internal sealed class FakeUsers : IUserRepository
     public Task<Guid> AddAsync(User user, CancellationToken ct)
     {
         AddCalled = true;
+        AddedId = user.Id;
         CreatedEmail = user.Email;
         CreatedHash = user.PasswordHash;
         CreatedStatus = user.Status;
-        return Task.FromResult(CreatedId);
+        return Task.FromResult(user.Id);
     }
     public Task<Guid?> FindIdByEmailAsync(string e, CancellationToken ct)
     { FindCalled = true; return Task.FromResult(IdByEmail); }

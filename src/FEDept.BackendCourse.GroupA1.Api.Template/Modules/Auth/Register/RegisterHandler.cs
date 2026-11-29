@@ -1,6 +1,6 @@
+using System.Diagnostics;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
-using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -9,18 +9,13 @@ using Npgsql;
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 public sealed class RegisterHandler(
-    IUserRepository users,
-    IChallengeRepository challenges,
+    IUserRegistrationRepository users,
+    PendingRegistration pendingRegistration,
     IPasswordHasher hasher,
-    IEmailSender emailSender,
     IUnitOfWork unitOfWork,
-    IOptions<CodeOptions> codeOptions,
-    IOptions<ResendOptions> resendOptions,
     IOptions<RegistrationOptions> registrationOptions,
     ILogger<RegisterHandler> logger)
 {
-    private readonly CodeOptions _codeOptions = codeOptions.Value;
-    private readonly ResendOptions _resendOptions = resendOptions.Value;
     private readonly RegistrationOptions _registrationOptions = registrationOptions.Value;
 
     public async Task<RegisterResult> RegisterAsync(string? email, string? password, CancellationToken ct)
@@ -44,50 +39,27 @@ public sealed class RegisterHandler(
         User user = User.Register(
             normalized, hasher.Hash(password!), _registrationOptions.RequireConfirmation);
 
-        Guid userId = await users.AddAsync(user, ct);
+        await users.AddAsync(user, ct);
 
         if (user.IsActive)
         {
             await SaveAsync(ct);
-            logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
-            return new RegisterResult.Created(userId, normalized);
+            logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, user.Id);
+            return new RegisterResult.Created(user.Id, normalized);
         }
 
-        ChallengeMethod method = ConfirmationChallenge.FromConfig(_registrationOptions.Method);
-
-        (ConfirmationMessage message, byte[] hash) = ConfirmationChallenge.New(
-            normalized, userId, method, _codeOptions, _resendOptions);
-
-        CodeIssue issued = await unitOfWork.InTransactionAsync(async token =>
+        switch (await pendingRegistration.IssueAsync(user, ct))
         {
-            await SaveAsync(token);
-            CodeIssue result = await challenges.IssueAsync(
-                userId, method, hash, message.ExpiresAt, TimeSpan.Zero, token);
-            await SaveAsync(token);
-            return result;
-        }, ct);
+            case PendingRegistrationResult.MailFailed:
+                return new RegisterResult.MailFailed(user.Id, normalized);
 
-        if (issued == CodeIssue.Throttled)
-        {
-            logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
-            throw new EmailAlreadyTakenException();
+            case PendingRegistrationResult.Issued issued:
+                logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, user.Id);
+                return new RegisterResult.Pending(user.Id, normalized, issued.Ticket);
+
+            default:
+                throw new UnreachableException();
         }
-
-        try
-        {
-            await emailSender.SendConfirmationAsync(message, ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogError(ex, "{Event}: {UserId}", AuthAuditEvents.RegisterMailFailed, userId);
-            return new RegisterResult.MailFailed(userId, normalized);
-        }
-
-        logger.LogInformation(
-            "{Event}: {Method} to {UserId}",
-            AuthAuditEvents.ConfirmationSent, method.ToColumn(), userId);
-        logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
-        return new RegisterResult.Pending(userId, normalized, message.Ticket);
     }
 
     private async Task SaveAsync(CancellationToken ct)

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 
 public sealed class ResendHandler(
-    IUserRepository users,
+    IUserLookupRepository users,
     IChallengeRepository challenges,
     IEmailSender emailSender,
     IUnitOfWork unitOfWork,

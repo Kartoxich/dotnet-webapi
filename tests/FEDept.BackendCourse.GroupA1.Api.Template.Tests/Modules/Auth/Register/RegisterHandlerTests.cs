@@ -33,14 +33,29 @@ public class RegisterHandlerTests
 
     private static RegisterHandler Build(
         FakeUsers u,
-        FakeEmailSender mail,
+        IEmailSender mail,
+        FakeChallenges? c = null,
+        FakeUnitOfWork? w = null,
+        bool requireConfirmation = true,
+        string method = "otp")
+    {
+        w ??= new FakeUnitOfWork();
+
+        return new RegisterHandler(
+            u, BuildPending(u, mail, c, w, requireConfirmation, method),
+            new FakePasswordHasher(), w,
+            RegistrationOpts(requireConfirmation, method), NullLogger<RegisterHandler>.Instance);
+    }
+
+    private static PendingRegistration BuildPending(
+        FakeUsers u,
+        IEmailSender mail,
         FakeChallenges? c = null,
         FakeUnitOfWork? w = null,
         bool requireConfirmation = true,
         string method = "otp") =>
-        new(u, c ?? new FakeChallenges(), new FakePasswordHasher(), mail,
-            w ?? new FakeUnitOfWork(), Options, ResendOpts,
-            RegistrationOpts(requireConfirmation, method), NullLogger<RegisterHandler>.Instance);
+        new(c ?? new FakeChallenges(), u, mail, w ?? new FakeUnitOfWork(), Options, ResendOpts,
+            RegistrationOpts(requireConfirmation, method), NullLogger<PendingRegistration>.Instance);
 
     [Fact]
     public async Task RegisterAsync_MagicLink_SendsALinkAndNoAttemptId()
@@ -122,7 +137,7 @@ public class RegisterHandlerTests
             .RegisterAsync("user@example.com", "secret12", default);
 
         var created = Assert.IsType<RegisterResult.Created>(r);
-        Assert.Equal(u.CreatedId, created.Id);
+        Assert.Equal(u.AddedId, created.Id);
         Assert.Equal("user@example.com", created.Email);
         Assert.Equal(UserStatus.Active, u.CreatedStatus);
         Assert.Empty(mail.Sent);
@@ -136,15 +151,13 @@ public class RegisterHandlerTests
         var u = new FakeUsers();
         var w = new FakeUnitOfWork();
 
-        RegisterResult r = await new RegisterHandler(
-                u, new FakeChallenges(), new FakePasswordHasher(), new BrokenEmailSender(),
-                w, Options, ResendOpts, RegistrationOpts(true), NullLogger<RegisterHandler>.Instance)
+        RegisterResult r = await Build(u, new BrokenEmailSender(), w: w)
             .RegisterAsync("user@example.com", "secret12", default);
 
         var failed = Assert.IsType<RegisterResult.MailFailed>(r);
-        Assert.Equal(u.CreatedId, failed.Id);
+        Assert.Equal(u.AddedId, failed.Id);
         Assert.Equal("user@example.com", failed.Email);
-        Assert.NotEqual(Guid.Empty, u.CreatedId);
+        Assert.NotEqual(Guid.Empty, u.AddedId);
         Assert.Equal(2, w.SaveCount);
     }
 
@@ -155,10 +168,7 @@ public class RegisterHandlerTests
         var challenges = new FakeChallenges();
         var w = new FakeUnitOfWork();
 
-        RegisterResult r = await new RegisterHandler(
-                u, challenges, new FakePasswordHasher(), new BrokenEmailSender(),
-                w, Options, ResendOpts, RegistrationOpts(true),
-                NullLogger<RegisterHandler>.Instance)
+        RegisterResult r = await Build(u, new BrokenEmailSender(), challenges, w)
             .RegisterAsync("user@example.com", "secret12", default);
 
         Assert.IsType<RegisterResult.MailFailed>(r);
@@ -218,7 +228,7 @@ public class RegisterHandlerTests
         };
 
         await Assert.ThrowsAsync<EmailAlreadyTakenException>(() =>
-            Build(new FakeUsers(), new FakeEmailSender(), w: w)
+            Build(new FakeUsers(), new FakeEmailSender(), w: w, requireConfirmation: false)
                 .RegisterAsync("user@example.com", "secret12", default));
 
         Assert.Equal(1, w.SaveCount);

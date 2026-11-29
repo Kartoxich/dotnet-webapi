@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 public sealed class ConfirmHandler(
-    IUserRepository users,
+    IUserActivationRepository users,
     IChallengeRepository challenges,
     IUnitOfWork unitOfWork,
     IOptions<CodeOptions> codeOptions,
