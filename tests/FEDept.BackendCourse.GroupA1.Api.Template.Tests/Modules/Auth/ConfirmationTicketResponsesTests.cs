@@ -82,7 +82,7 @@ public class ConfirmationTicketResponsesTests
     public void RegisterAndResend_SendTheSameBodyType()
     {
         IResult fromRegister = RegisterResponses.From(
-            RegisterResult.Pending(Guid.NewGuid(), "a@b.c", Ticket));
+            new RegisterResult.Pending(Guid.NewGuid(), "a@b.c", Ticket));
         IResult fromResend = ResendResponses.From(ResendResult.Issued(Ticket));
 
         var registerBody = Assert.IsType<Accepted<ConfirmationTicketResponse>>(fromRegister);
@@ -97,7 +97,7 @@ public class ConfirmationTicketResponsesTests
     public void CreatedBody_SerialisesWithExactlyThreeFields()
     {
         var id = Guid.NewGuid();
-        var result = RegisterResponses.From(RegisterResult.Created(id, "a@b.c"));
+        var result = RegisterResponses.From(new RegisterResult.Created(id, "a@b.c"));
         var created = Assert.IsType<Created<RegisterResponse>>(result);
 
         using JsonDocument json = JsonDocument.Parse(

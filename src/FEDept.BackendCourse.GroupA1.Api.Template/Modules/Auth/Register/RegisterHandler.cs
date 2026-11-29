@@ -30,7 +30,7 @@ public sealed class RegisterHandler(
         if (RegisterValidator.Validate(normalized, password) is { } errors)
         {
             logger.LogWarning("{Event}: {Fields}", AuthAuditEvents.RegisterRejected, string.Join(",", errors.Keys));
-            return RegisterResult.InvalidRequest(errors);
+            return new RegisterResult.InvalidRequest(new Dictionary<string, string[]>(errors));
         }
 
         if (await users.FindIdByEmailAsync(normalized, ct) is not null)
@@ -49,7 +49,7 @@ public sealed class RegisterHandler(
         {
             await SaveAsync(ct);
             logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
-            return RegisterResult.Created(userId, normalized);
+            return new RegisterResult.Created(userId, normalized);
         }
 
         ChallengeMethod method = ConfirmationChallenge.FromConfig(_registrationOptions.Method);
@@ -79,14 +79,14 @@ public sealed class RegisterHandler(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "{Event}: {UserId}", AuthAuditEvents.RegisterMailFailed, userId);
-            return RegisterResult.MailFailed(userId, normalized);
+            return new RegisterResult.MailFailed(userId, normalized);
         }
 
         logger.LogInformation(
             "{Event}: {Method} to {UserId}",
             AuthAuditEvents.ConfirmationSent, method.ToColumn(), userId);
         logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
-        return RegisterResult.Pending(userId, normalized, message.Ticket);
+        return new RegisterResult.Pending(userId, normalized, message.Ticket);
     }
 
     private async Task SaveAsync(CancellationToken ct)

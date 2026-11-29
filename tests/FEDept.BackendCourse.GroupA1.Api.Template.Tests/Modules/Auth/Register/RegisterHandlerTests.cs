@@ -49,13 +49,13 @@ public class RegisterHandlerTests
         RegisterResult r = await Build(new FakeUsers(), mail, c, method: "magic_link")
             .RegisterAsync("user@example.com", "secret12", default);
 
-        Assert.Equal(RegisterOutcome.Pending, r.Outcome);
+        var pending = Assert.IsType<RegisterResult.Pending>(r);
         Assert.Equal(ChallengeMethod.MagicLink, c.LastMethod);
         Assert.Equal(ChallengeMethod.MagicLink, mail.Sent[0].Method);
         Assert.Null(mail.Sent[0].AttemptId);
         Assert.DoesNotContain('+', mail.Sent[0].Secret);
         Assert.DoesNotContain('/', mail.Sent[0].Secret);
-        Assert.Equal(Guid.Empty, r.Ticket!.AttemptId);
+        Assert.Equal(Guid.Empty, pending.Ticket.AttemptId);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class RegisterHandlerTests
         RegisterResult r = await Build(u, mail)
             .RegisterAsync("User@Example.com", "secret12", default);
 
-        Assert.Equal(RegisterOutcome.Pending, r.Outcome);
+        Assert.IsType<RegisterResult.Pending>(r);
         Assert.Single(mail.Sent);
 
         ConfirmationMessage sent = mail.Sent[0];
@@ -88,7 +88,7 @@ public class RegisterHandlerTests
         RegisterResult r = await Build(new FakeUsers(), mail)
             .RegisterAsync("user@example.com", "secret12", default);
 
-        ConfirmationTicket ticket = r.Ticket!;
+        ConfirmationTicket ticket = Assert.IsType<RegisterResult.Pending>(r).Ticket;
         Assert.Equal(mail.Sent[0].AttemptId, ticket.AttemptId);
         Assert.Equal(mail.Sent[0].ExpiresAt, ticket.ExpiresAt);
 
@@ -104,9 +104,8 @@ public class RegisterHandlerTests
         RegisterResult r = await Build(u, new FakeEmailSender())
             .RegisterAsync("user@example.com", "secret12", default);
 
-        Assert.Equal(RegisterOutcome.Pending, r.Outcome);
+        Assert.IsType<RegisterResult.Pending>(r);
         Assert.Equal(UserStatus.Pending, u.CreatedStatus);
-        Assert.Equal(UserStatus.Pending, r.Status);
     }
 
     [Fact]
@@ -120,12 +119,10 @@ public class RegisterHandlerTests
         RegisterResult r = await Build(u, mail, challenges, w, requireConfirmation: false)
             .RegisterAsync("user@example.com", "secret12", default);
 
-        Assert.Equal(RegisterOutcome.Created, r.Outcome);
-        Assert.Equal(u.CreatedId, r.Id);
-        Assert.Equal("user@example.com", r.Email);
-        Assert.Equal(UserStatus.Active, r.Status);
+        var created = Assert.IsType<RegisterResult.Created>(r);
+        Assert.Equal(u.CreatedId, created.Id);
+        Assert.Equal("user@example.com", created.Email);
         Assert.Equal(UserStatus.Active, u.CreatedStatus);
-        Assert.Null(r.Ticket);
         Assert.Empty(mail.Sent);
         Assert.Equal(0, challenges.IssueCalls);
         Assert.Equal(1, w.SaveCount);
@@ -142,9 +139,9 @@ public class RegisterHandlerTests
                 w, Options, ResendOpts, RegistrationOpts(true), NullLogger<RegisterHandler>.Instance)
             .RegisterAsync("user@example.com", "secret12", default);
 
-        Assert.Equal(RegisterOutcome.MailFailed, r.Outcome);
-        Assert.Equal(UserStatus.Pending, r.Status);
-        Assert.Null(r.Ticket);
+        var failed = Assert.IsType<RegisterResult.MailFailed>(r);
+        Assert.Equal(u.CreatedId, failed.Id);
+        Assert.Equal("user@example.com", failed.Email);
         Assert.NotEqual(Guid.Empty, u.CreatedId);
         Assert.Equal(2, w.SaveCount);
     }
@@ -162,7 +159,7 @@ public class RegisterHandlerTests
                 NullLogger<RegisterHandler>.Instance)
             .RegisterAsync("user@example.com", "secret12", default);
 
-        Assert.Equal(RegisterOutcome.MailFailed, r.Outcome);
+        Assert.IsType<RegisterResult.MailFailed>(r);
         Assert.True(u.AddCalled);
         Assert.Equal(1, challenges.IssueCalls);
     }
@@ -188,7 +185,7 @@ public class RegisterHandlerTests
         RegisterResult r = await Build(new FakeUsers(), new FakeEmailSender(), w: w)
             .RegisterAsync("user@example.com", "secret12", default);
 
-        Assert.Equal(RegisterOutcome.Pending, r.Outcome);
+        Assert.IsType<RegisterResult.Pending>(r);
         Assert.Equal(2, w.SaveCount);
     }
 }

@@ -12,7 +12,7 @@ public class MailFailureTests
     [Fact]
     public void RegisterResponses_MailFailed_Is503WithTheMailNotSentType()
     {
-        IResult result = RegisterResponses.From(RegisterResult.MailFailed(Guid.NewGuid(), "a@b.c"));
+        IResult result = RegisterResponses.From(new RegisterResult.MailFailed(Guid.NewGuid(), "a@b.c"));
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, problem.StatusCode);

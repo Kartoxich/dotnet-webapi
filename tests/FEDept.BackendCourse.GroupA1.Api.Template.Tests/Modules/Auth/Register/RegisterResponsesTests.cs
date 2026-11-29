@@ -19,7 +19,7 @@ public class RegisterResponsesTests
     [Fact]
     public void From_PendingResult_Is202WithTheContractFields()
     {
-        var result = RegisterResponses.From(RegisterResult.Pending(Guid.NewGuid(), "a@b.c", Ticket));
+        var result = RegisterResponses.From(new RegisterResult.Pending(Guid.NewGuid(), "a@b.c", Ticket));
 
         var accepted = Assert.IsType<Accepted<ConfirmationTicketResponse>>(result);
         Assert.Equal(StatusCodes.Status202Accepted, accepted.StatusCode);
@@ -38,7 +38,7 @@ public class RegisterResponsesTests
     {
         var id = Guid.NewGuid();
 
-        var result = RegisterResponses.From(RegisterResult.Created(id, "a@b.c"));
+        var result = RegisterResponses.From(new RegisterResult.Created(id, "a@b.c"));
 
         var created = Assert.IsType<Created<RegisterResponse>>(result);
         Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
@@ -53,7 +53,7 @@ public class RegisterResponsesTests
     [Fact]
     public void From_InvalidRequest_IsAValidationProblem()
     {
-        var result = RegisterResponses.From(RegisterResult.InvalidRequest(
+        var result = RegisterResponses.From(new RegisterResult.InvalidRequest(
             new Dictionary<string, string[]> { ["email"] = ["Email is required"] }));
 
         var problem = Assert.IsType<ValidationProblem>(result);

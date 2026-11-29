@@ -7,24 +7,20 @@ public sealed record RegisterResponse(
 
 public static class RegisterResponses
 {
-    public static IResult From(RegisterResult r) => r.Outcome switch
+    public static IResult From(RegisterResult result) => result switch
     {
-        RegisterOutcome.Created
-            when r.Id is { } id && r.Email is { } email && r.Status is { } status
-            => Created(id, email, status),
+        RegisterResult.Created created => Created(created.Id, created.Email),
 
-        RegisterOutcome.Pending when r.Ticket is { } ticket
-            => Results.Accepted(value: ConfirmationTicketResponses.From(ticket)),
+        RegisterResult.Pending pending
+            => Results.Accepted(value: ConfirmationTicketResponses.From(pending.Ticket)),
 
-        RegisterOutcome.MailFailed => MailFailure.Response(),
+        RegisterResult.MailFailed => MailFailure.Response(),
 
-        RegisterOutcome.InvalidRequest when r.Errors is { } errors
-            => TypedResults.ValidationProblem(errors),
-
-        _ => throw new ArgumentOutOfRangeException(nameof(r), r.Outcome, "Unmapped register outcome"),
+        RegisterResult.InvalidRequest invalid
+            => TypedResults.ValidationProblem(invalid.Errors.ToDictionary()),
     };
 
-    private static IResult Created(Guid id, string email, UserStatus status) => Results.Created(
+    private static IResult Created(Guid id, string email) => Results.Created(
         uri: $"/auth/users/{id}",
-        value: new RegisterResponse(id, email, status.ToColumn()));
+        value: new RegisterResponse(id, email, UserStatus.Active.ToColumn()));
 }
