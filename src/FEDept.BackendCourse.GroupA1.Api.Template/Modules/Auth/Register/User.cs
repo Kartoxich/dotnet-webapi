@@ -8,4 +8,13 @@ public class User
     public UserStatus Status { get; set; } = UserStatus.Pending;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+
+    public bool IsActive => Status == UserStatus.Active;
+
+    public static User Register(string email, string passwordHash, bool requireConfirmation) => new()
+    {
+        Email = email,
+        PasswordHash = passwordHash,
+        Status = requireConfirmation ? UserStatus.Pending : UserStatus.Active,
+    };
 }

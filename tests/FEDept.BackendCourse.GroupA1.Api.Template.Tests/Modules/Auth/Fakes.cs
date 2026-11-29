@@ -1,5 +1,6 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
 
@@ -18,8 +19,14 @@ internal sealed class FakeUsers : IUserRepository
     public Guid? ActivatedId { get; private set; }
     public bool ActivationResult { get; init; } = true;
 
-    public Task<Guid> AddAsync(string e, string p, UserStatus status, CancellationToken ct)
-    { AddCalled = true; CreatedEmail = e; CreatedHash = p; CreatedStatus = status; return Task.FromResult(CreatedId); }
+    public Task<Guid> AddAsync(User user, CancellationToken ct)
+    {
+        AddCalled = true;
+        CreatedEmail = user.Email;
+        CreatedHash = user.PasswordHash;
+        CreatedStatus = user.Status;
+        return Task.FromResult(CreatedId);
+    }
     public Task<Guid?> FindIdByEmailAsync(string e, CancellationToken ct)
     { FindCalled = true; return Task.FromResult(IdByEmail); }
     public Task<Guid?> FindPendingIdByEmailAsync(string e, CancellationToken ct)

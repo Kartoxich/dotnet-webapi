@@ -8,15 +8,8 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 
 public sealed class UserRepository(AppDbContext db) : IUserRepository
 {
-    public Task<Guid> AddAsync(string email, string passwordHash, UserStatus status, CancellationToken ct)
+    public Task<Guid> AddAsync(User user, CancellationToken ct)
     {
-        var user = new User
-        {
-            Email = email,
-            PasswordHash = passwordHash,
-            Status = status
-        };
-
         db.Users.Add(user);
 
         return Task.FromResult(user.Id);

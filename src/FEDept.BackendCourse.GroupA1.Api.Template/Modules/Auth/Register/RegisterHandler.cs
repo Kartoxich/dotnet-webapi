@@ -41,13 +41,12 @@ public sealed class RegisterHandler(
             throw new EmailAlreadyTakenException();
         }
 
-        UserStatus status = _registrationOptions.RequireConfirmation
-            ? UserStatus.Pending
-            : UserStatus.Active;
+        User user = User.Register(
+            normalized, hasher.Hash(password!), _registrationOptions.RequireConfirmation);
 
-        Guid userId = await users.AddAsync(normalized, hasher.Hash(password!), status, ct);
+        Guid userId = await users.AddAsync(user, ct);
 
-        if (status == UserStatus.Active)
+        if (user.IsActive)
         {
             await SaveAsync(ct);
             logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
