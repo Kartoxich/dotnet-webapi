@@ -3,8 +3,10 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using Xunit;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth.Register;
@@ -187,5 +189,68 @@ public class RegisterHandlerTests
 
         Assert.IsType<RegisterResult.Pending>(r);
         Assert.Equal(2, w.SaveCount);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_EmailAlreadyExists_ReportsItWithoutTouchingTheChallenges()
+    {
+        var u = new FakeUsers { IdByEmail = Guid.NewGuid() };
+        var challenges = new FakeChallenges();
+        var w = new FakeUnitOfWork();
+
+        await Assert.ThrowsAsync<EmailAlreadyTakenException>(() =>
+            Build(u, new FakeEmailSender(), challenges, w)
+                .RegisterAsync("user@example.com", "secret12", default));
+
+        Assert.False(u.AddCalled);
+        Assert.Equal(0, challenges.IssueCalls);
+        Assert.Equal(0, w.SaveCount);
+        Assert.Equal(0, w.TransactionCount);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_UniqueViolationOnSave_ReportsTheEmailAsTaken()
+    {
+        var w = new FakeUnitOfWork
+        {
+            SaveFailure = new DbUpdateException("save failed",
+                new PostgresException("duplicate key", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation))
+        };
+
+        await Assert.ThrowsAsync<EmailAlreadyTakenException>(() =>
+            Build(new FakeUsers(), new FakeEmailSender(), w: w)
+                .RegisterAsync("user@example.com", "secret12", default));
+
+        Assert.Equal(1, w.SaveCount);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_UniqueViolationOnThePendingPath_ReportsTheEmailAsTaken()
+    {
+        var w = new FakeUnitOfWork
+        {
+            SaveFailure = new DbUpdateException("save failed",
+                new PostgresException("duplicate key", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation))
+        };
+
+        await Assert.ThrowsAsync<EmailAlreadyTakenException>(() =>
+            Build(new FakeUsers(), new FakeEmailSender(), w: w, requireConfirmation: false)
+                .RegisterAsync("user@example.com", "secret12", default));
+
+        Assert.Equal(1, w.SaveCount);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_SaveFailsForAnotherReason_DoesNotBlameTheEmail()
+    {
+        var w = new FakeUnitOfWork
+        {
+            SaveFailure = new DbUpdateException("save failed",
+                new PostgresException("connection lost", "ERROR", "ERROR", "08006"))
+        };
+
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            Build(new FakeUsers(), new FakeEmailSender(), w: w)
+                .RegisterAsync("user@example.com", "secret12", default));
     }
 }

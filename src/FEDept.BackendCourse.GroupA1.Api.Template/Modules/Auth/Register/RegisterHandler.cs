@@ -27,10 +27,12 @@ public sealed class RegisterHandler(
     {
         var normalized = EmailNormalizer.Normalize(email);
 
-        if (RegisterValidator.Validate(normalized, password) is { } errors)
+        IReadOnlyDictionary<string, string[]> errors = RegisterValidator.Validate(normalized, password);
+
+        if (errors.Count > 0)
         {
             logger.LogWarning("{Event}: {Fields}", AuthAuditEvents.RegisterRejected, string.Join(",", errors.Keys));
-            return new RegisterResult.InvalidRequest(new Dictionary<string, string[]>(errors));
+            return new RegisterResult.InvalidRequest(errors);
         }
 
         if (await users.FindIdByEmailAsync(normalized, ct) is not null)

@@ -12,16 +12,15 @@ public class RegisterValidatorTests
     [InlineData(ValidEmail, ValidPassword)]
     [InlineData("user+tag@x.com", ValidPassword)]
     public void Validate_Accept(string? email, string? password)
-        => Assert.Null(RegisterValidator.Validate(email, password));
+        => Assert.Empty(RegisterValidator.Validate(email, password));
 
     [Theory]
     [InlineData(ValidEmail, null, "password")]
     [InlineData(null, ValidPassword, "email")]
     public void Validate_RejectsOnlyNamedField(string? email, string? password, string expectedKey)
     {
-        IDictionary<string, string[]>? errors = RegisterValidator.Validate(email, password);
+        IReadOnlyDictionary<string, string[]> errors = RegisterValidator.Validate(email, password);
 
-        Assert.NotNull(errors);
         Assert.True(errors.ContainsKey(expectedKey));
         Assert.Single(errors);
     }
@@ -29,9 +28,8 @@ public class RegisterValidatorTests
     [Fact]
     public void Validate_CollectsErrorsForBothFields()
     {
-        IDictionary<string, string[]>? errors = RegisterValidator.Validate("no-at-sign", "abc");
+        IReadOnlyDictionary<string, string[]> errors = RegisterValidator.Validate("no-at-sign", "abc");
 
-        Assert.NotNull(errors);
         Assert.Equal(2, errors.Count);
         Assert.True(errors.ContainsKey("email"));
         Assert.True(errors.ContainsKey("password"));

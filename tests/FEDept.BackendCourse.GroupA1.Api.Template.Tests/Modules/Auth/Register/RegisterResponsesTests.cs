@@ -34,7 +34,7 @@ public class RegisterResponsesTests
     }
 
     [Fact]
-    public void From_CreatedResult_Is201WithIdEmailAndTheResultStatus()
+    public void From_CreatedResult_Is201WithIdEmailAndActiveStatus()
     {
         var id = Guid.NewGuid();
 

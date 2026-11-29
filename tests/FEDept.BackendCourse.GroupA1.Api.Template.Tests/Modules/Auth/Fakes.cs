@@ -103,9 +103,19 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
     public int SaveCount { get; private set; }
     public int TransactionCount { get; private set; }
     public int CommittedCount { get; private set; }
+    public Exception? SaveFailure { get; set; }
 
     public Task<int> SaveChangesAsync(CancellationToken ct = default)
-    { SaveCount++; return Task.FromResult(1); }
+    {
+        SaveCount++;
+
+        if (SaveFailure is { } failure)
+        {
+            throw failure;
+        }
+
+        return Task.FromResult(1);
+    }
 
     public async Task<T> InTransactionAsync<T>(
         Func<CancellationToken, Task<T>> work, CancellationToken ct)
