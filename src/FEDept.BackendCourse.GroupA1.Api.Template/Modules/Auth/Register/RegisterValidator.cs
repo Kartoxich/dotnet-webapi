@@ -1,5 +1,3 @@
-using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register.Email;
-
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 public static class RegisterValidator

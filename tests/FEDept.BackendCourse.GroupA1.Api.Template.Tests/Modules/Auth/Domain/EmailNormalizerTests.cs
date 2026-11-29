@@ -1,8 +1,7 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
-using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register.Email;
 using Xunit;
 
-namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth.Register.Email;
+namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth.Domain;
 
 public class EmailNormalizerTests
 {

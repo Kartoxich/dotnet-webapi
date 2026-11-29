@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Persistence;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -41,6 +43,27 @@ public class RegisterConflictTests(WebApplicationFactory<Program> factory)
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
 
         var problem = await second.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal(AuthErrorTypes.EmailTaken, problem!.Type);
+    }
+
+    [Fact]
+    public async Task Register_EmailInsertedBehindTheHandlersBack_StillReturns409()
+    {
+        var email = $"race-{Guid.NewGuid():N}@example.com";
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            db.Users.Add(User.Register(email, "hash", requireConfirmation: false));
+            await db.SaveChangesAsync();
+        }
+
+        var response = await _client.PostAsync("/auth/register", Body(email));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
         Assert.Equal(AuthErrorTypes.EmailTaken, problem!.Type);
     }
 

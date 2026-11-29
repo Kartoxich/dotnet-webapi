@@ -1,7 +1,7 @@
-using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register.Email;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using Xunit;
 
-namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth.Register.Email;
+namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth.Register;
 
 public class EmailValidatorTests
 {

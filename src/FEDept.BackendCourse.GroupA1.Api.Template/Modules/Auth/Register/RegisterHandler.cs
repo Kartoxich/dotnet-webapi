@@ -30,11 +30,7 @@ public sealed class RegisterHandler(
             return new RegisterResult.InvalidRequest(errors);
         }
 
-        if (await users.FindIdByEmailAsync(normalized, ct) is not null)
-        {
-            logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
-            throw new EmailAlreadyTakenException();
-        }
+        await RejectKnownEmailAsync(normalized, ct);
 
         User user = User.Register(
             normalized, hasher.Hash(password!), _registrationOptions.RequireConfirmation);
@@ -60,6 +56,17 @@ public sealed class RegisterHandler(
             default:
                 throw new UnreachableException();
         }
+    }
+
+    private async Task RejectKnownEmailAsync(string email, CancellationToken ct)
+    {
+        if (await users.FindIdByEmailAsync(email, ct) is null)
+        {
+            return;
+        }
+
+        logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
+        throw new EmailAlreadyTakenException();
     }
 
     private async Task SaveAsync(CancellationToken ct)

@@ -18,10 +18,3 @@ public sealed record ConfirmationMessage(
         Ttl,
         ResendAfter);
 }
-
-public sealed record ConfirmationTicket(
-    ChallengeMethod Method,
-    Guid AttemptId,
-    DateTimeOffset ExpiresAt,
-    TimeSpan Ttl,
-    TimeSpan ResendAfter);
