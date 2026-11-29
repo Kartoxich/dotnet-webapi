@@ -48,7 +48,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<RegistrationChallenge>(e =>
         {
             e.ToTable("registration_challenges");
-            e.Property(registrationChallenge => registrationChallenge.Id).HasColumnName("registration_challenge_id").HasDefaultValueSql("gen_random_uuid()");
+            e.Property(registrationChallenge => registrationChallenge.Id).HasColumnName("id").HasDefaultValueSql("gen_random_uuid()");
             e.Property(registrationChallenge => registrationChallenge.UserId).HasColumnName("user_id");
             e.Property(registrationChallenge => registrationChallenge.SecretHash).HasColumnName("secret_hash");
             e.Property(registrationChallenge => registrationChallenge.Method)

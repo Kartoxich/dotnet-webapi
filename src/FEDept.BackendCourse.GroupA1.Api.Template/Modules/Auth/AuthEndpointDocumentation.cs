@@ -73,7 +73,8 @@ public static class AuthEndpointDocumentation
                 return Task.CompletedTask;
             }
 
-            if (response.Content.TryGetValue("application/json", out var media))
+            if (response.Content is not null &&
+                response.Content.TryGetValue("application/json", out var media))
             {
                 media.Schema = new OpenApiSchemaReference(schema, null, null);
             }

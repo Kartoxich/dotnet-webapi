@@ -13,12 +13,13 @@ internal sealed class FakeUsers : IUserRepository
     public string? CreatedEmail { get; private set; }
     public string? CreatedHash { get; private set; }
     public UserStatus? CreatedStatus { get; private set; }
+    public bool AddCalled { get; private set; }
     public bool FindCalled { get; private set; }
     public Guid? ActivatedId { get; private set; }
     public bool ActivationResult { get; init; } = true;
 
-    public Task<Guid> CreateAsync(string e, string p, UserStatus status, CancellationToken ct)
-    { CreatedEmail = e; CreatedHash = p; CreatedStatus = status; return Task.FromResult(CreatedId); }
+    public Task<Guid> AddAsync(string e, string p, UserStatus status, CancellationToken ct)
+    { AddCalled = true; CreatedEmail = e; CreatedHash = p; CreatedStatus = status; return Task.FromResult(CreatedId); }
     public Task<Guid?> FindIdByEmailAsync(string e, CancellationToken ct)
     { FindCalled = true; return Task.FromResult(IdByEmail); }
     public Task<Guid?> FindPendingIdByEmailAsync(string e, CancellationToken ct)
@@ -45,6 +46,7 @@ internal sealed class FakeChallenges : IChallengeRepository
     public bool ChargeResult { get; init; } = true;
     public bool MarkConsumedCalled { get; private set; }
     public int IssueCalls { get; private set; }
+    public int AddCalls { get; private set; }
     public int WrongAttemptCalls { get; private set; }
     public int? LastMaxAttempts { get; private set; }
     public TimeSpan? LastCooldown { get; private set; }
@@ -62,6 +64,15 @@ internal sealed class FakeChallenges : IChallengeRepository
         LastMethod = m;
         LastSecretHash = h;
         return Task.FromResult(IssueResult);
+    }
+
+    public Task AddAsync(
+        Guid u, ChallengeMethod m, byte[] h, DateTimeOffset e, DateTimeOffset now, CancellationToken ct)
+    {
+        AddCalls++;
+        LastMethod = m;
+        LastSecretHash = h;
+        return Task.CompletedTask;
     }
 
     public Task<AttemptInfo?> FindLiveBySecretHashAsync(byte[] hash, CancellationToken ct)

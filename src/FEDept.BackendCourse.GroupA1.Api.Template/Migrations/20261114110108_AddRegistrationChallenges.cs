@@ -15,7 +15,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Migrations
                 name: "registration_challenges",
                 columns: table => new
                 {
-                    registration_challenge_id = table.Column<Guid>(type: "uuid", nullable: false, defaultValueSql: "gen_random_uuid()"),
+                    id = table.Column<Guid>(type: "uuid", nullable: false, defaultValueSql: "gen_random_uuid()"),
                     user_id = table.Column<Guid>(type: "uuid", nullable: false),
                     secret_hash = table.Column<byte[]>(type: "bytea", nullable: false),
                     method = table.Column<string>(type: "text", nullable: false, defaultValue: "otp"),
@@ -26,7 +26,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_registration_challenges", x => x.registration_challenge_id);
+                    table.PrimaryKey("PK_registration_challenges", x => x.id);
                     table.CheckConstraint("ck_challenges_method", "method IN ('otp', 'magic_link')");
                     table.ForeignKey(
                         name: "FK_registration_challenges_users_user_id",

@@ -2,7 +2,9 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
@@ -34,18 +36,18 @@ public sealed class RegisterHandler(
         if (await users.FindIdByEmailAsync(normalized, ct) is not null)
         {
             logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
-            throw new EmailAlreadyTakenException(normalized);
+            throw new EmailAlreadyTakenException();
         }
 
         UserStatus status = _registrationOptions.RequireConfirmation
             ? UserStatus.Pending
             : UserStatus.Active;
 
-        Guid userId = await users.CreateAsync(normalized, hasher.Hash(password!), status, ct);
+        Guid userId = await users.AddAsync(normalized, hasher.Hash(password!), status, ct);
 
         if (status == UserStatus.Active)
         {
-            await unitOfWork.SaveChangesAsync(ct);
+            await SaveAsync(ct);
             logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
             return RegisterResult.Created(userId, normalized);
         }
@@ -55,8 +57,20 @@ public sealed class RegisterHandler(
         (ConfirmationMessage message, byte[] hash) = ConfirmationChallenge.New(
             normalized, userId, method, _codeOptions, _resendOptions);
 
-        await challenges.IssueAsync(
-            userId, method, hash, message.ExpiresAt, TimeSpan.Zero, ct);
+        CodeIssue issued = await unitOfWork.InTransactionAsync(async token =>
+        {
+            await SaveAsync(token);
+            CodeIssue result = await challenges.IssueAsync(
+                userId, method, hash, message.ExpiresAt, TimeSpan.Zero, token);
+            await SaveAsync(token);
+            return result;
+        }, ct);
+
+        if (issued == CodeIssue.Throttled)
+        {
+            logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
+            throw new EmailAlreadyTakenException();
+        }
 
         try
         {
@@ -68,12 +82,24 @@ public sealed class RegisterHandler(
             return RegisterResult.MailFailed(userId, normalized);
         }
 
-        await unitOfWork.SaveChangesAsync(ct);
-
         logger.LogInformation(
             "{Event}: {Method} to {UserId}",
             AuthAuditEvents.ConfirmationSent, method.ToColumn(), userId);
         logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
         return RegisterResult.Pending(userId, normalized, message.Ticket);
+    }
+
+    private async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg &&
+                                           pg.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
+            throw new EmailAlreadyTakenException();
+        }
     }
 }

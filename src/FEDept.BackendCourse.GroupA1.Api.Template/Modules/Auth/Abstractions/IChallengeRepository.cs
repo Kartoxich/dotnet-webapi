@@ -12,6 +12,14 @@ public interface IChallengeRepository
         TimeSpan cooldown,
         CancellationToken ct);
 
+    Task AddAsync(
+        Guid userId,
+        ChallengeMethod method,
+        byte[] secretHash,
+        DateTimeOffset expiresAt,
+        DateTimeOffset now,
+        CancellationToken ct);
+
     Task<AttemptInfo?> FindLiveAsync(Guid attemptId, CancellationToken ct);
 
     Task<AttemptInfo?> FindLiveBySecretHashAsync(byte[] secretHash, CancellationToken ct);

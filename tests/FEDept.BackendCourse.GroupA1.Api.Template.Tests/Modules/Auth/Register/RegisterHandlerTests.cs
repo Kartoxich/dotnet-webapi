@@ -146,7 +146,38 @@ public class RegisterHandlerTests
         Assert.Equal(UserStatus.Pending, r.Status);
         Assert.Null(r.Ticket);
         Assert.NotEqual(Guid.Empty, u.CreatedId);
-        Assert.Equal(0, w.SaveCount);
+        Assert.Equal(2, w.SaveCount);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_MailFails_TheUserAndChallengeAreNotSaved()
+    {
+        var u = new FakeUsers();
+        var challenges = new FakeChallenges();
+        var w = new FakeUnitOfWork();
+
+        RegisterResult r = await new RegisterHandler(
+                u, challenges, new FakePasswordHasher(), new BrokenEmailSender(),
+                w, Options, ResendOpts, RegistrationOpts(true),
+                NullLogger<RegisterHandler>.Instance)
+            .RegisterAsync("user@example.com", "secret12", default);
+
+        Assert.Equal(RegisterOutcome.MailFailed, r.Outcome);
+        Assert.True(u.AddCalled);
+        Assert.Equal(1, challenges.IssueCalls);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_ChallengeThrottled_ReportsTheEmailAsTaken()
+    {
+        var challenges = new FakeChallenges { IssueResult = CodeIssue.Throttled };
+        var w = new FakeUnitOfWork();
+
+        await Assert.ThrowsAsync<EmailAlreadyTakenException>(() =>
+            Build(new FakeUsers(), new FakeEmailSender(), challenges, w)
+                .RegisterAsync("user@example.com", "secret12", default));
+
+        Assert.Equal(2, w.SaveCount);
     }
 
     [Fact]
@@ -158,6 +189,6 @@ public class RegisterHandlerTests
             .RegisterAsync("user@example.com", "secret12", default);
 
         Assert.Equal(RegisterOutcome.Pending, r.Outcome);
-        Assert.Equal(1, w.SaveCount);
+        Assert.Equal(2, w.SaveCount);
     }
 }

@@ -2,8 +2,6 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Persistence;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
-using Npgsql;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 
@@ -13,7 +11,6 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
         Guid userId, ChallengeMethod method, byte[] secretHash, DateTimeOffset expiresAt,
         TimeSpan cooldown, CancellationToken ct)
     {
-        await using IDbContextTransaction tx = await db.Database.BeginTransactionAsync(ct);
         var now = DateTimeOffset.UtcNow;
 
         var rows = await db.RegistrationChallenges
@@ -27,7 +24,6 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
 
         if (rows > 0)
         {
-            await tx.CommitAsync(ct);
             return CodeIssue.Issued;
         }
 
@@ -36,10 +32,22 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
 
         if (live)
         {
-            await tx.RollbackAsync(ct);
             return CodeIssue.Throttled;
         }
 
+        await AddAsync(userId, method, secretHash, expiresAt, now, ct);
+
+        return CodeIssue.Issued;
+    }
+
+    public Task AddAsync(
+        Guid userId,
+        ChallengeMethod method,
+        byte[] secretHash,
+        DateTimeOffset expiresAt,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
         db.RegistrationChallenges.Add(new RegistrationChallenge
         {
             UserId = userId,
@@ -50,19 +58,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
             LastSentAt = now,
         });
 
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg
-                                           && pg.SqlState == PostgresErrorCodes.UniqueViolation)
-        {
-            await tx.RollbackAsync(ct);
-            return CodeIssue.Throttled;
-        }
-
-        await tx.CommitAsync(ct);
-        return CodeIssue.Issued;
+        return Task.CompletedTask;
     }
 
     public async Task<AttemptInfo?> FindLiveAsync(Guid attemptId, CancellationToken ct)

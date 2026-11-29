@@ -2,7 +2,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 public class RegistrationChallenge
 {
-    public Guid Id { get; set; }
+    public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid UserId { get; set; }
     public required byte[] SecretHash { get; set; }
     public ChallengeMethod Method { get; set; } = ChallengeMethod.Otp;

@@ -27,7 +27,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
-                        .HasColumnName("registration_challenge_id")
+                        .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
                     b.Property<int>("Attempts")
