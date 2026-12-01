@@ -1,24 +1,14 @@
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
-public enum ConfirmOutcome
+public abstract record ConfirmResult
 {
-    Success,
-    InvalidRequest,
-    InvalidCode,
-    AttemptsExhausted,
-}
+    private ConfirmResult() { }
 
-public sealed record ConfirmResult(
-    ConfirmOutcome Outcome,
-    Guid? Id = null,
-    string? Email = null,
-    IDictionary<string, string[]>? Errors = null)
-{
-    public static ConfirmResult Success(Guid id, string email)
-        => new(ConfirmOutcome.Success, id, email);
+    public sealed record Succeeded(Guid Id, string Email) : ConfirmResult;
 
-    public static readonly ConfirmResult InvalidCode = new(ConfirmOutcome.InvalidCode);
-    public static readonly ConfirmResult AttemptsExhausted = new(ConfirmOutcome.AttemptsExhausted);
-    public static ConfirmResult InvalidRequest(IDictionary<string, string[]> e)
-        => new(ConfirmOutcome.InvalidRequest, Errors: e);
+    public sealed record InvalidCode : ConfirmResult;
+
+    public sealed record AttemptsExhausted : ConfirmResult;
+
+    public sealed record InvalidRequest(IReadOnlyDictionary<string, string[]> Errors) : ConfirmResult;
 }

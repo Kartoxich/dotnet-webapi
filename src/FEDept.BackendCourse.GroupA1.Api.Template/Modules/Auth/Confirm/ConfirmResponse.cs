@@ -7,17 +7,17 @@ public sealed record ConfirmResponse(
 
 public static class ConfirmResponses
 {
-    public static IResult From(ConfirmResult r) => r.Outcome switch
+    public static IResult From(ConfirmResult result) => result switch
     {
-        ConfirmOutcome.Success when r.Id is { } id && r.Email is { } email
-            => TypedResults.Ok(new ConfirmResponse(id, email, UserStatus.Active.ToColumn())),
+        ConfirmResult.Succeeded succeeded
+            => TypedResults.Ok(new ConfirmResponse(
+                succeeded.Id, succeeded.Email, UserStatus.Active.ToColumn())),
 
-        ConfirmOutcome.AttemptsExhausted => ConfirmError.AttemptsExhausted(),
-        ConfirmOutcome.InvalidCode => ConfirmError.InvalidCode(),
+        ConfirmResult.AttemptsExhausted => ConfirmError.AttemptsExhausted(),
 
-        ConfirmOutcome.InvalidRequest when r.Errors is { } errors
-            => TypedResults.ValidationProblem(errors),
+        ConfirmResult.InvalidCode => ConfirmError.InvalidCode(),
 
-        _ => throw new ArgumentOutOfRangeException(nameof(r), r.Outcome, "Unmapped confirm outcome"),
+        ConfirmResult.InvalidRequest invalid
+            => TypedResults.ValidationProblem(invalid.Errors.ToDictionary()),
     };
 }

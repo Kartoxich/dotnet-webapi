@@ -1,8 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Xunit;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth.Confirm;
@@ -23,7 +25,7 @@ public class ConfirmResponsesTests
     {
         var id = Guid.NewGuid();
 
-        var result = ConfirmResponses.From(ConfirmResult.Success(id, "a@b.c"));
+        var result = ConfirmResponses.From(new ConfirmResult.Succeeded(id, "a@b.c"));
 
         var ok = Assert.IsType<Ok<ConfirmResponse>>(result);
         Assert.Equal(StatusCodes.Status200OK, ok.StatusCode);
@@ -37,25 +39,27 @@ public class ConfirmResponsesTests
     [Fact]
     public void From_InvalidCode_Is400WithTheCodeInvalidType()
     {
-        var result = ConfirmResponses.From(ConfirmResult.InvalidCode);
+        var result = ConfirmResponses.From(new ConfirmResult.InvalidCode());
 
-        var problem = Assert.IsType<ProblemHttpResult>(result);
+        var problem = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
         Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+        Assert.Equal(AuthErrorTypes.CodeInvalid, ((ProblemDetails)((IValueHttpResult)result).Value!).Type);
     }
 
     [Fact]
     public void From_AttemptsExhausted_Is429()
     {
-        var result = ConfirmResponses.From(ConfirmResult.AttemptsExhausted);
+        var result = ConfirmResponses.From(new ConfirmResult.AttemptsExhausted());
 
-        var problem = Assert.IsType<ProblemHttpResult>(result);
+        var problem = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
         Assert.Equal(StatusCodes.Status429TooManyRequests, problem.StatusCode);
+        Assert.Equal(AuthErrorTypes.AttemptsExhausted, ((ProblemDetails)((IValueHttpResult)result).Value!).Type);
     }
 
     [Fact]
     public void From_InvalidRequest_IsAValidationProblem()
     {
-        var result = ConfirmResponses.From(ConfirmResult.InvalidRequest(
+        var result = ConfirmResponses.From(new ConfirmResult.InvalidRequest(
             new Dictionary<string, string[]> { ["attemptId"] = ["Attempt id is required"] }));
 
         var problem = Assert.IsType<ValidationProblem>(result);
@@ -67,7 +71,7 @@ public class ConfirmResponsesTests
     public void SuccessBody_SerialisesWithExactlyThreeFields()
     {
         var id = Guid.NewGuid();
-        var result = ConfirmResponses.From(ConfirmResult.Success(id, "a@b.c"));
+        var result = ConfirmResponses.From(new ConfirmResult.Succeeded(id, "a@b.c"));
         var ok = Assert.IsType<Ok<ConfirmResponse>>(result);
 
         using JsonDocument json = JsonDocument.Parse(

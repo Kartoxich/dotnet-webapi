@@ -83,7 +83,7 @@ public class ConfirmationTicketResponsesTests
     {
         IResult fromRegister = RegisterResponses.From(
             new RegisterResult.Pending(Guid.NewGuid(), "a@b.c", Ticket));
-        IResult fromResend = ResendResponses.From(ResendResult.Issued(Ticket));
+        IResult fromResend = ResendResponses.From(new ResendResult.Accepted(Ticket));
 
         var registerBody = Assert.IsType<Accepted<ConfirmationTicketResponse>>(fromRegister);
         var resendBody = Assert.IsType<Accepted<ConfirmationTicketResponse>>(fromResend);

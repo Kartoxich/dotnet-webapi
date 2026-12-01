@@ -8,7 +8,6 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 public sealed class PendingRegistration(
     IChallengeRepository challenges,
-    IUserRegistrationRepository users,
     IEmailSender emailSender,
     IUnitOfWork unitOfWork,
     IOptions<CodeOptions> codeOptions,

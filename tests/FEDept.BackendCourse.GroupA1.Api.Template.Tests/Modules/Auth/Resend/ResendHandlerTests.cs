@@ -38,7 +38,7 @@ public class ResendHandlerTests
         ResendResult r = await Build(new FakeUsers { IdByEmail = UserId }, new FakeChallenges(), mail)
             .ResendAsync("User@Example.com", CancellationToken.None);
 
-        Assert.Equal(ResendOutcome.Accepted, r.Outcome);
+        Assert.IsType<ResendResult.Accepted>(r);
         Assert.Single(mail.Sent);
         Assert.Equal("user@example.com", mail.Sent[0].Email);
         Assert.Matches("^[0-9]{6}$", mail.Sent[0].Secret);
@@ -47,7 +47,7 @@ public class ResendHandlerTests
         Assert.Equal(TimeSpan.FromSeconds(60), mail.Sent[0].ResendAfter);
         Assert.True(mail.Sent[0].ExpiresAt > DateTimeOffset.UtcNow);
 
-        ConfirmationTicket ticket = r.Ticket!;
+        ConfirmationTicket ticket = Assert.IsType<ResendResult.Accepted>(r).Ticket!;
         Assert.Equal(mail.Sent[0].AttemptId, ticket.AttemptId);
         Assert.Equal(TimeSpan.FromMinutes(10), ticket.Ttl);
         Assert.Equal(TimeSpan.FromSeconds(60), ticket.ResendAfter);
@@ -63,9 +63,8 @@ public class ResendHandlerTests
             new FakeChallenges { IssueResult = CodeIssue.Throttled }, mail)
             .ResendAsync("user@example.com", CancellationToken.None);
 
-        Assert.Equal(ResendOutcome.Throttled, r.Outcome);
-        Assert.Null(r.Ticket);
-        Assert.Equal(TimeSpan.FromSeconds(60), r.RetryAfter);
+        var throttled = Assert.IsType<ResendResult.Throttled>(r);
+        Assert.Equal(TimeSpan.FromSeconds(60), throttled.RetryAfter);
         Assert.Empty(mail.Sent);
     }
 
@@ -76,7 +75,7 @@ public class ResendHandlerTests
         ResendResult r = await Build(new FakeUsers { IdByEmail = UserId, Pending = false },
             new FakeChallenges(), mail).ResendAsync("ghost@example.com", default);
 
-        Assert.Equal(ResendOutcome.Accepted, r.Outcome);
+        Assert.Null(Assert.IsType<ResendResult.Accepted>(r).Ticket);
         Assert.Empty(mail.Sent);
     }
 
@@ -88,7 +87,7 @@ public class ResendHandlerTests
             Options, ResendOpts, RegistrationOpts("otp"), NullLogger<ResendHandler>.Instance)
             .ResendAsync("user@example.com", default);
 
-        Assert.Equal(ResendOutcome.MailFailed, r.Outcome);
+        Assert.IsType<ResendResult.MailFailed>(r);
     }
 
     [Fact]
@@ -99,7 +98,7 @@ public class ResendHandlerTests
         ResendResult r = await Build(new FakeUsers { IdByEmail = UserId }, new FakeChallenges(), w: w)
             .ResendAsync("user@example.com", default);
 
-        Assert.Equal(ResendOutcome.Accepted, r.Outcome);
+        Assert.IsType<ResendResult.Accepted>(r);
         Assert.Equal(1, w.SaveCount);
     }
 
@@ -124,10 +123,10 @@ public class ResendHandlerTests
         ResendResult r = await Build(new FakeUsers { IdByEmail = UserId }, c, mail, method: "magic_link")
             .ResendAsync("user@example.com", default);
 
-        Assert.Equal(ResendOutcome.Accepted, r.Outcome);
+        Assert.IsType<ResendResult.Accepted>(r);
         Assert.Equal(ChallengeMethod.MagicLink, c.LastMethod);
         Assert.Equal(ChallengeMethod.MagicLink, mail.Sent[0].Method);
-        Assert.Equal(ChallengeMethod.MagicLink, r.Ticket!.Method);
+        Assert.Equal(ChallengeMethod.MagicLink, Assert.IsType<ResendResult.Accepted>(r).Ticket!.Method);
         Assert.Null(mail.Sent[0].AttemptId);
         Assert.DoesNotContain('+', mail.Sent[0].Secret);
         Assert.DoesNotContain('/', mail.Sent[0].Secret);
@@ -146,7 +145,7 @@ public class ResendHandlerTests
         Assert.Equal(ChallengeMethod.Otp, c.LastMethod);
         Assert.Matches("^[0-9]{6}$", mail.Sent[0].Secret);
         Assert.Equal(UserId, mail.Sent[0].AttemptId);
-        Assert.Equal(UserId, r.Ticket!.AttemptId);
+        Assert.Equal(UserId, Assert.IsType<ResendResult.Accepted>(r).Ticket!.AttemptId);
     }
 
     [Fact]
@@ -156,8 +155,7 @@ public class ResendHandlerTests
                 new FakeChallenges { IssueResult = CodeIssue.Throttled })
             .ResendAsync("ghost@example.com", default);
 
-        Assert.Equal(ResendOutcome.Accepted, unknown.Outcome);
-        Assert.Null(unknown.Ticket);
+        Assert.Null(Assert.IsType<ResendResult.Accepted>(unknown).Ticket);
     }
 
     [Fact]
@@ -169,7 +167,7 @@ public class ResendHandlerTests
                 new FakeChallenges { IssueResult = CodeIssue.Throttled }, mail)
             .ResendAsync("user@example.com", default);
 
-        Assert.Equal(ResendOutcome.Throttled, r.Outcome);
+        Assert.IsType<ResendResult.Throttled>(r);
         Assert.Empty(mail.Sent);
     }
 
@@ -179,8 +177,7 @@ public class ResendHandlerTests
         var u = new FakeUsers { IdByEmail = UserId };
         ResendResult r = await Build(u, new FakeChallenges()).ResendAsync("   ", default);
 
-        Assert.Equal(ResendOutcome.InvalidRequest, r.Outcome);
-        Assert.NotNull(r.Errors);
+        Assert.IsType<ResendResult.InvalidRequest>(r);
         Assert.False(u.FindCalled);
     }
 }

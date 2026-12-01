@@ -30,7 +30,7 @@ public class PendingRegistrationTests
         FakeChallenges challenges,
         FakeUnitOfWork work,
         string method = "otp") =>
-        new(challenges, new FakeUsers(), mail, work, Options, ResendOpts,
+        new(challenges, mail, work, Options, ResendOpts,
             RegistrationOpts(method), NullLogger<PendingRegistration>.Instance);
 
     private static User PendingUser() =>

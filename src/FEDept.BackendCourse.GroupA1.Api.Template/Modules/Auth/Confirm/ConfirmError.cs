@@ -4,13 +4,9 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 public static class ConfirmError
 {
-    public static IResult InvalidCode() => Results.Problem(
-        title: "Code is not valid",
-        type: AuthErrorTypes.CodeInvalid,
-        statusCode: StatusCodes.Status400BadRequest);
+    public static IResult InvalidCode() => AuthProblem.Response(
+        AuthErrorTypes.CodeInvalid, "Code is not valid", StatusCodes.Status400BadRequest);
 
-    public static IResult AttemptsExhausted() => Results.Problem(
-        title: "Too many attempts",
-        type: AuthErrorTypes.AttemptsExhausted,
-        statusCode: StatusCodes.Status429TooManyRequests);
+    public static IResult AttemptsExhausted() => AuthProblem.Response(
+        AuthErrorTypes.AttemptsExhausted, "Too many attempts", StatusCodes.Status429TooManyRequests);
 }

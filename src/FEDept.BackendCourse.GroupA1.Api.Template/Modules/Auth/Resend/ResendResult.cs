@@ -2,24 +2,15 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 
-public enum ResendOutcome { Accepted, InvalidRequest, MailFailed, Throttled }
-
-public sealed record ResendResult(
-    ResendOutcome Outcome,
-    ConfirmationTicket? Ticket = null,
-    TimeSpan RetryAfter = default,
-    IDictionary<string, string[]>? Errors = null)
+public abstract record ResendResult
 {
-    public static readonly ResendResult Accepted = new(ResendOutcome.Accepted);
+    private ResendResult() { }
 
-    public static ResendResult Issued(ConfirmationTicket ticket)
-        => new(ResendOutcome.Accepted, ticket);
+    public sealed record Accepted(ConfirmationTicket? Ticket) : ResendResult;
 
-    public static readonly ResendResult MailFailed = new(ResendOutcome.MailFailed);
+    public sealed record Throttled(TimeSpan RetryAfter) : ResendResult;
 
-    public static ResendResult Throttled(TimeSpan retryAfter)
-        => new(ResendOutcome.Throttled, RetryAfter: retryAfter);
+    public sealed record MailFailed : ResendResult;
 
-    public static ResendResult InvalidRequest(IDictionary<string, string[]> e)
-        => new(ResendOutcome.InvalidRequest, Errors: e);
+    public sealed record InvalidRequest(IReadOnlyDictionary<string, string[]> Errors) : ResendResult;
 }

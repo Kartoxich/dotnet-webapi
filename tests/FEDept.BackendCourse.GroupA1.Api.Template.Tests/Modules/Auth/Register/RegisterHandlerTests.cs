@@ -42,19 +42,18 @@ public class RegisterHandlerTests
         w ??= new FakeUnitOfWork();
 
         return new RegisterHandler(
-            u, BuildPending(u, mail, c, w, requireConfirmation, method),
+            u, BuildPending(mail, c, w, requireConfirmation, method),
             new FakePasswordHasher(), w,
             RegistrationOpts(requireConfirmation, method), NullLogger<RegisterHandler>.Instance);
     }
 
     private static PendingRegistration BuildPending(
-        FakeUsers u,
         IEmailSender mail,
         FakeChallenges? c = null,
         FakeUnitOfWork? w = null,
         bool requireConfirmation = true,
         string method = "otp") =>
-        new(c ?? new FakeChallenges(), u, mail, w ?? new FakeUnitOfWork(), Options, ResendOpts,
+        new(c ?? new FakeChallenges(), mail, w ?? new FakeUnitOfWork(), Options, ResendOpts,
             RegistrationOpts(requireConfirmation, method), NullLogger<PendingRegistration>.Instance);
 
     [Fact]

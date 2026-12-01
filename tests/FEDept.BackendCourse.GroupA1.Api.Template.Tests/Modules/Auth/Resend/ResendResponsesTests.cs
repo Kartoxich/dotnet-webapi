@@ -2,6 +2,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Xunit;
 
@@ -18,7 +19,7 @@ public class ResendResponsesTests
     [Fact]
     public void From_Issued_Is202WithTheTicketFields()
     {
-        var result = ResendResponses.From(ResendResult.Issued(Ticket));
+        var result = ResendResponses.From(new ResendResult.Accepted(Ticket));
 
         var accepted = Assert.IsType<Accepted<ConfirmationTicketResponse>>(result);
         Assert.Equal(StatusCodes.Status202Accepted, accepted.StatusCode);
@@ -35,7 +36,7 @@ public class ResendResponsesTests
     [Fact]
     public void From_Neutral_Is202WithTheSameShapeButNothingToConfirm()
     {
-        var result = ResendResponses.From(ResendResult.Accepted);
+        var result = ResendResponses.From(new ResendResult.Accepted(null));
 
         var accepted = Assert.IsType<Accepted<ConfirmationTicketResponse>>(result);
         Assert.Equal(StatusCodes.Status202Accepted, accepted.StatusCode);
@@ -46,21 +47,21 @@ public class ResendResponsesTests
     [Fact]
     public void From_Throttled_Is429WithTheResendRateLimitType()
     {
-        var result = ResendResponses.From(ResendResult.Throttled(TimeSpan.FromSeconds(60)));
+        var result = ResendResponses.From(new ResendResult.Throttled(TimeSpan.FromSeconds(60)));
 
-        var problem = Assert.IsType<ProblemHttpResult>(result);
-        Assert.Equal(StatusCodes.Status429TooManyRequests, problem.StatusCode);
-        Assert.Equal(AuthErrorTypes.ResendRateLimit, problem.ProblemDetails.Type);
+        var problem = Assert.IsAssignableFrom<IValueHttpResult>(result);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, ((IStatusCodeHttpResult)problem).StatusCode);
+        Assert.Equal(AuthErrorTypes.ResendRateLimit, ((ProblemDetails)problem.Value!).Type);
     }
 
     [Fact]
     public void From_InvalidRequest_IsAValidationProblem()
     {
-        var result = ResendResponses.From(ResendResult.InvalidRequest(
+        var result = ResendResponses.From(new ResendResult.InvalidRequest(
             new Dictionary<string, string[]> { ["email"] = ["A value is required."] }));
 
         var problem = Assert.IsType<ValidationProblem>(result);
-        Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, ((IStatusCodeHttpResult)problem).StatusCode);
         Assert.Contains("email", problem.ProblemDetails.Errors.Keys);
     }
 }

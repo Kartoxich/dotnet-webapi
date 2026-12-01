@@ -2,17 +2,13 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 public static class ConfirmValidator
 {
-    public static IDictionary<string, string[]>? Validate(Guid? attemptId, string? code, string? token)
-    {
-        if (token is not null)
-        {
-            return ValidateToken(token);
-        }
+    public static IReadOnlyDictionary<string, string[]> Validate(
+        Guid? attemptId, string? code, string? token) =>
+        token is not null
+            ? ValidateToken(token)
+            : ValidateCode(attemptId, code);
 
-        return ValidateCode(attemptId, code);
-    }
-
-    private static IDictionary<string, string[]>? ValidateCode(Guid? attemptId, string? code)
+    private static IReadOnlyDictionary<string, string[]> ValidateCode(Guid? attemptId, string? code)
     {
         var errors = new Dictionary<string, string[]>();
 
@@ -29,10 +25,10 @@ public static class ConfirmValidator
             errors["code"] = [codeError];
         }
 
-        return errors.Count > 0 ? errors : null;
+        return errors;
     }
 
-    private static IDictionary<string, string[]>? ValidateToken(string token)
+    private static IReadOnlyDictionary<string, string[]> ValidateToken(string token)
     {
         var errors = new Dictionary<string, string[]>();
 
@@ -43,6 +39,6 @@ public static class ConfirmValidator
             errors["token"] = [tokenError];
         }
 
-        return errors.Count > 0 ? errors : null;
+        return errors;
     }
 }

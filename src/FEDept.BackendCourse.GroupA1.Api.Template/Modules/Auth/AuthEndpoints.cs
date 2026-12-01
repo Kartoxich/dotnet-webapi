@@ -20,18 +20,8 @@ public static class AuthEndpoints
             .WithConfirmationDocumentation();
 
         app.MapPost("/auth/register/resend", async (
-                ResendRequest request, ResendHandler handler, HttpContext http, CancellationToken ct) =>
-            {
-                ResendResult result = await handler.ResendAsync(request.Email, ct);
-
-                if (result.Outcome == ResendOutcome.Throttled)
-                {
-                    http.Response.Headers.RetryAfter =
-                        ((int)Math.Ceiling(result.RetryAfter.TotalSeconds)).ToString();
-                }
-
-                return ResendResponses.From(result);
-            })
+                ResendRequest request, ResendHandler handler, CancellationToken ct) =>
+                ResendResponses.From(await handler.ResendAsync(request.Email, ct)))
             .RequireRateLimiting(AuthRateLimiting.ResendPolicyName)
             .WithResendDocumentation();
     }

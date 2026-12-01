@@ -25,7 +25,7 @@ public sealed class ResendHandler(
         if (string.IsNullOrWhiteSpace(email))
         {
             logger.LogWarning("{Event}: {Fields}", AuthAuditEvents.ResendRejected, "email");
-            return ResendResult.InvalidRequest(new Dictionary<string, string[]>
+            return new ResendResult.InvalidRequest(new Dictionary<string, string[]>
             {
                 ["email"] = ["A value is required."],
             });
@@ -37,7 +37,7 @@ public sealed class ResendHandler(
         if (userId is null)
         {
             logger.LogInformation("{Event}: no pending account", AuthAuditEvents.ResendRejected);
-            return ResendResult.Accepted;
+            return new ResendResult.Accepted(null);
         }
 
         ChallengeMethod method = ConfirmationChallenge.FromConfig(_registrationOptions.Method);
@@ -51,7 +51,7 @@ public sealed class ResendHandler(
         if (issued == CodeIssue.Throttled)
         {
             logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.ResendThrottled, userId);
-            return ResendResult.Throttled(message.ResendAfter);
+            return new ResendResult.Throttled(message.ResendAfter);
         }
 
         try
@@ -61,7 +61,7 @@ public sealed class ResendHandler(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "{Event}: {UserId}", AuthAuditEvents.ResendMailFailed, userId);
-            return ResendResult.MailFailed;
+            return new ResendResult.MailFailed();
         }
 
         await unitOfWork.SaveChangesAsync(ct);
@@ -71,6 +71,6 @@ public sealed class ResendHandler(
             AuthAuditEvents.ConfirmationSent, method.ToColumn(), userId);
         logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.ResendSucceeded, userId);
 
-        return ResendResult.Issued(message.Ticket);
+        return new ResendResult.Accepted(message.Ticket);
     }
 }
