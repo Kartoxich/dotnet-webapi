@@ -64,16 +64,18 @@ public class PendingRegistrationTests
     }
 
     [Fact]
-    public async Task IssueAsync_ReturnsTheTicketOfTheMessageItSent()
+    public async Task IssueAsync_ReturnsTheTicketOfTheRowThatWasStored()
     {
         var mail = new FakeEmailSender();
+        var challenges = new FakeChallenges();
 
-        PendingRegistrationResult result = await Build(mail, new FakeChallenges(), new FakeUnitOfWork())
+        PendingRegistrationResult result = await Build(mail, challenges, new FakeUnitOfWork())
             .IssueAsync(PendingUser(), default);
 
         ConfirmationTicket ticket = Assert.IsType<PendingRegistrationResult.Issued>(result).Ticket;
-        Assert.Equal(mail.Sent[0].AttemptId, ticket.AttemptId);
-        Assert.Equal(mail.Sent[0].ExpiresAt, ticket.ExpiresAt);
+        Assert.Equal(challenges.LastIssuedId, ticket.AttemptId);
+        Assert.Equal(TimeSpan.FromMinutes(10), ticket.Ttl);
+        Assert.True(ticket.ExpiresAt > DateTimeOffset.UtcNow);
     }
 
     [Fact]
@@ -112,7 +114,7 @@ public class PendingRegistrationTests
     }
 
     [Fact]
-    public async Task IssueAsync_MagicLink_SendsALinkWithNoAttemptId()
+    public async Task IssueAsync_MagicLink_SendsALinkTheTokenCanConfirmWith()
     {
         var mail = new FakeEmailSender();
         var challenges = new FakeChallenges();
@@ -121,12 +123,12 @@ public class PendingRegistrationTests
             .IssueAsync(PendingUser(), default);
 
         Assert.Equal(ChallengeMethod.MagicLink, challenges.LastMethod);
-        Assert.Null(mail.Sent[0].AttemptId);
-        Assert.Equal(Guid.Empty, Assert.IsType<PendingRegistrationResult.Issued>(result).Ticket.AttemptId);
+        Assert.Equal(ChallengeMethod.MagicLink, mail.Sent[0].Method);
+        Assert.NotEqual(Guid.Empty, Assert.IsType<PendingRegistrationResult.Issued>(result).Ticket.AttemptId);
     }
 
     [Fact]
-    public async Task IssueAsync_UsesTheEmailAndIdOfTheUserItWasGiven()
+    public async Task IssueAsync_UsesTheEmailOfTheUserItWasGiven()
     {
         var mail = new FakeEmailSender();
         var challenges = new FakeChallenges();
@@ -135,6 +137,6 @@ public class PendingRegistrationTests
         await Build(mail, challenges, new FakeUnitOfWork()).IssueAsync(user, default);
 
         Assert.Equal(user.Email, mail.Sent[0].Email);
-        Assert.Equal(user.Id, mail.Sent[0].AttemptId);
+        Assert.Equal(user.Id, challenges.LastUserId);
     }
 }

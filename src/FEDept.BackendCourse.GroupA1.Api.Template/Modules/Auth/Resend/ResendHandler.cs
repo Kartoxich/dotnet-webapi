@@ -42,17 +42,19 @@ public sealed class ResendHandler(
 
         ChallengeMethod method = ConfirmationChallenge.FromConfig(_registrationOptions.Method);
 
-        (ConfirmationMessage message, byte[] hash) = ConfirmationChallenge.New(
-            normalized, userId.Value, method, _codeOptions, _resendOptions);
+        (ChallengeIssuance issuance, string secret, TimeSpan ttl, TimeSpan resendAfter) =
+            ConfirmationChallenge.New(method, _codeOptions, _resendOptions);
 
-        CodeIssue issued = await challenges.IssueAsync(
-            userId.Value, method, hash, message.ExpiresAt, message.ResendAfter, ct);
+        IssuedChallenge issued = await challenges.IssueAsync(
+            userId.Value, issuance, resendAfter, ct);
 
-        if (issued == CodeIssue.Throttled)
+        if (issued.Outcome == CodeIssue.Throttled)
         {
             logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.ResendThrottled, userId);
-            return new ResendResult.Throttled(message.ResendAfter);
+            return new ResendResult.Throttled(resendAfter);
         }
+
+        var message = new ConfirmationMessage(normalized, method, secret, ttl);
 
         try
         {
@@ -71,6 +73,7 @@ public sealed class ResendHandler(
             AuthAuditEvents.ConfirmationSent, method.ToColumn(), userId);
         logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.ResendSucceeded, userId);
 
-        return new ResendResult.Accepted(message.Ticket);
+        return new ResendResult.Accepted(
+            message.Ticket(issued.AttemptId, issuance.ExpiresAt, resendAfter));
     }
 }

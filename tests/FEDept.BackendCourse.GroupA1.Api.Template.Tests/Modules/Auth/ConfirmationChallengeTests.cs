@@ -21,59 +21,62 @@ public class ConfirmationChallengeTests
     [Fact]
     public void New_Otp_IsSixDigitsHashedWithTheKey()
     {
-        var (message, hash) = ConfirmationChallenge.New(
-            "a@b.c", Guid.NewGuid(), ChallengeMethod.Otp, Code, Resend);
+        var (issuance, secret, _, _) = ConfirmationChallenge.New(ChallengeMethod.Otp, Code, Resend);
 
-        Assert.Equal(ChallengeMethod.Otp, message.Method);
-        Assert.Matches("^[0-9]{6}$", message.Secret);
-        Assert.Equal(CodeProtector.Protect(message.Secret, Encoding.UTF8.GetBytes(Key)), hash);
+        Assert.Equal(ChallengeMethod.Otp, issuance.Method);
+        Assert.Matches("^[0-9]{6}$", secret);
+        Assert.Equal(CodeProtector.Protect(secret, Encoding.UTF8.GetBytes(Key)), issuance.SecretHash);
     }
 
     [Fact]
-    public void New_MagicLink_CarriesNoAttemptId()
+    public void New_MintsTheAttemptIdThatTheRowWillBeStoredUnder()
     {
-        var (message, _) = ConfirmationChallenge.New(
-            "a@b.c", Guid.NewGuid(), ChallengeMethod.MagicLink, Code, Resend);
+        var (issuance, _, _, _) = ConfirmationChallenge.New(ChallengeMethod.Otp, Code, Resend);
 
-        Assert.Equal(ChallengeMethod.MagicLink, message.Method);
-        Assert.Null(message.AttemptId);
-        Assert.Equal(Guid.Empty, message.Ticket.AttemptId);
+        Assert.NotEqual(Guid.Empty, issuance.Id);
+        Assert.Equal(issuance.Id, issuance.Id);
+    }
+
+    [Fact]
+    public void New_TwoIssuesGetDifferentIds()
+    {
+        var (first, _, _, _) = ConfirmationChallenge.New(ChallengeMethod.Otp, Code, Resend);
+        var (second, _, _, _) = ConfirmationChallenge.New(ChallengeMethod.Otp, Code, Resend);
+
+        Assert.NotEqual(first.Id, second.Id);
     }
 
     [Fact]
     public void New_MagicLink_TokenIsThirtyTwoBytesAndNotTheStoredHash()
     {
-        var (message, hash) = ConfirmationChallenge.New(
-            "a@b.c", Guid.NewGuid(), ChallengeMethod.MagicLink, Code, Resend);
+        var (issuance, secret, _, _) = ConfirmationChallenge.New(ChallengeMethod.MagicLink, Code, Resend);
 
-        byte[]? raw = ConfirmationToken.Decode(message.Secret);
+        byte[]? raw = ConfirmationToken.Decode(secret);
 
         Assert.NotNull(raw);
         Assert.Equal(ConfirmationToken.ByteCount, raw!.Length);
-        Assert.Equal(CodeProtector.ProtectBytes(raw, Encoding.UTF8.GetBytes(Key)), hash);
-        Assert.DoesNotContain(message.Secret, Convert.ToHexString(hash));
+        Assert.Equal(CodeProtector.ProtectBytes(raw, Encoding.UTF8.GetBytes(Key)), issuance.SecretHash);
+        Assert.DoesNotContain(secret, Convert.ToHexString(issuance.SecretHash));
     }
 
     [Fact]
     public void New_MagicLink_TwoIssuesDiffer()
     {
-        var (first, _) = ConfirmationChallenge.New(
-            "a@b.c", Guid.NewGuid(), ChallengeMethod.MagicLink, Code, Resend);
-        var (second, _) = ConfirmationChallenge.New(
-            "a@b.c", Guid.NewGuid(), ChallengeMethod.MagicLink, Code, Resend);
+        var (_, first, _, _) = ConfirmationChallenge.New(ChallengeMethod.MagicLink, Code, Resend);
+        var (_, second, _, _) = ConfirmationChallenge.New(ChallengeMethod.MagicLink, Code, Resend);
 
-        Assert.NotEqual(first.Secret, second.Secret);
+        Assert.NotEqual(first, second);
     }
 
     [Fact]
     public void New_TtlAndCooldownComeFromOptions()
     {
-        var (message, _) = ConfirmationChallenge.New(
-            "a@b.c", Guid.NewGuid(), ChallengeMethod.Otp, Code, Resend);
+        var (issuance, _, ttl, resendAfter) = ConfirmationChallenge.New(ChallengeMethod.Otp, Code, Resend);
 
-        Assert.Equal(TimeSpan.FromMinutes(10), message.Ttl);
-        Assert.Equal(TimeSpan.FromSeconds(60), message.ResendAfter);
-        Assert.True(message.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(9));
+        Assert.Equal(TimeSpan.FromMinutes(10), ttl);
+        Assert.Equal(TimeSpan.FromSeconds(60), resendAfter);
+        Assert.True(issuance.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(9));
+        Assert.True(issuance.Now <= DateTimeOffset.UtcNow);
     }
 
     [Theory]

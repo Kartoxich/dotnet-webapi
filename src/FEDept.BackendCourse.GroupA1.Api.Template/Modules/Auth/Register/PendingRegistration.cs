@@ -23,25 +23,27 @@ public sealed class PendingRegistration(
     {
         ChallengeMethod method = ConfirmationChallenge.FromConfig(_registrationOptions.Method);
 
-        (ConfirmationMessage message, byte[] hash) = ConfirmationChallenge.New(
-            user.Email, user.Id, method, _codeOptions, _resendOptions);
+        (ChallengeIssuance issuance, string secret, TimeSpan ttl, TimeSpan resendAfter) =
+            ConfirmationChallenge.New(method, _codeOptions, _resendOptions);
 
-        CodeIssue issued = await unitOfWork.InTransactionAsync(async token =>
+        IssuedChallenge issued = await unitOfWork.InTransactionAsync(async token =>
         {
             await unitOfWork.SaveChangesAsync(token);
 
-            CodeIssue result = await challenges.IssueAsync(
-                user.Id, method, hash, message.ExpiresAt, TimeSpan.Zero, token);
+            IssuedChallenge result = await challenges.IssueAsync(
+                user.Id, issuance, TimeSpan.Zero, token);
 
             await unitOfWork.SaveChangesAsync(token);
             return result;
         }, ct);
 
-        if (issued == CodeIssue.Throttled)
+        if (issued.Outcome == CodeIssue.Throttled)
         {
             logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
             throw new EmailAlreadyTakenException();
         }
+
+        var message = new ConfirmationMessage(user.Email, method, secret, ttl);
 
         try
         {
@@ -57,6 +59,7 @@ public sealed class PendingRegistration(
             "{Event}: {Method} to {UserId}",
             AuthAuditEvents.ConfirmationSent, method.ToColumn(), user.Id);
 
-        return new PendingRegistrationResult.Issued(message.Ticket);
+        return new PendingRegistrationResult.Issued(
+            message.Ticket(issued.AttemptId, issuance.ExpiresAt, resendAfter));
     }
 }

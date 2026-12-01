@@ -63,25 +63,29 @@ internal sealed class FakeChallenges : IChallengeRepository
     public Guid? LastAttemptId { get; private set; }
     public ChallengeMethod? LastMethod { get; private set; }
     public byte[]? LastSecretHash { get; private set; }
+    public Guid? LastIssuedId { get; private set; }
+    public Guid? LastUserId { get; private set; }
 
     public byte[]? SecretHash { get; init; }
 
-    public Task<CodeIssue> IssueAsync(
-        Guid u, ChallengeMethod m, byte[] h, DateTimeOffset e, TimeSpan c, CancellationToken ct)
+    public Task<IssuedChallenge> IssueAsync(
+        Guid u, ChallengeIssuance challenge, TimeSpan c, CancellationToken ct)
     {
         IssueCalls++;
+        LastUserId = u;
         LastCooldown = c;
-        LastMethod = m;
-        LastSecretHash = h;
-        return Task.FromResult(IssueResult);
+        LastMethod = challenge.Method;
+        LastSecretHash = challenge.SecretHash;
+        LastIssuedId = challenge.Id;
+        return Task.FromResult(new IssuedChallenge(IssueResult, challenge.Id));
     }
 
-    public Task AddAsync(
-        Guid u, ChallengeMethod m, byte[] h, DateTimeOffset e, DateTimeOffset now, CancellationToken ct)
+    public Task AddAsync(Guid u, ChallengeIssuance challenge, CancellationToken ct)
     {
         AddCalls++;
-        LastMethod = m;
-        LastSecretHash = h;
+        LastMethod = challenge.Method;
+        LastSecretHash = challenge.SecretHash;
+        LastIssuedId = challenge.Id;
         return Task.CompletedTask;
     }
 

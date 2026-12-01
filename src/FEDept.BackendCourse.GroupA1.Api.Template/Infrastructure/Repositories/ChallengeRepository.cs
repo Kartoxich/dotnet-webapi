@@ -7,55 +7,43 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 
 public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
 {
-    public async Task<CodeIssue> IssueAsync(
-        Guid userId, ChallengeMethod method, byte[] secretHash, DateTimeOffset expiresAt,
-        TimeSpan cooldown, CancellationToken ct)
+    public async Task<IssuedChallenge> IssueAsync(
+        Guid userId, ChallengeIssuance challenge, TimeSpan cooldown, CancellationToken ct)
     {
-        var now = DateTimeOffset.UtcNow;
+        RegistrationChallenge? live = await db.RegistrationChallenges
+            .SingleOrDefaultAsync(c => c.UserId == userId && c.ConsumedAt == null, ct);
 
-        var rows = await db.RegistrationChallenges
-            .Where(c => c.UserId == userId && c.ConsumedAt == null && c.LastSentAt <= now - cooldown)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(c => c.LastSentAt, now)
-                .SetProperty(c => c.SecretHash, secretHash)
-                .SetProperty(c => c.Method, c => method)
-                .SetProperty(c => c.ExpiresAt, expiresAt)
-                .SetProperty(c => c.Attempts, 0), ct);
-
-        if (rows > 0)
+        if (live is null)
         {
-            return CodeIssue.Issued;
+            await AddAsync(userId, challenge, ct);
+            return new IssuedChallenge(CodeIssue.Issued, challenge.Id);
         }
 
-        var live = await db.RegistrationChallenges
-            .AnyAsync(c => c.UserId == userId && c.ConsumedAt == null, ct);
-
-        if (live)
+        if (live.LastSentAt > challenge.Now - cooldown)
         {
-            return CodeIssue.Throttled;
+            return new IssuedChallenge(CodeIssue.Throttled, live.Id);
         }
 
-        await AddAsync(userId, method, secretHash, expiresAt, now, ct);
+        live.LastSentAt = challenge.Now;
+        live.SecretHash = challenge.SecretHash;
+        live.Method = challenge.Method;
+        live.ExpiresAt = challenge.ExpiresAt;
+        live.Attempts = 0;
 
-        return CodeIssue.Issued;
+        return new IssuedChallenge(CodeIssue.Issued, live.Id);
     }
 
-    public Task AddAsync(
-        Guid userId,
-        ChallengeMethod method,
-        byte[] secretHash,
-        DateTimeOffset expiresAt,
-        DateTimeOffset now,
-        CancellationToken ct)
+    public Task AddAsync(Guid userId, ChallengeIssuance challenge, CancellationToken ct)
     {
         db.RegistrationChallenges.Add(new RegistrationChallenge
         {
+            Id = challenge.Id,
             UserId = userId,
-            SecretHash = secretHash,
-            Method = method,
-            ExpiresAt = expiresAt,
+            SecretHash = challenge.SecretHash,
+            Method = challenge.Method,
+            ExpiresAt = challenge.ExpiresAt,
             Attempts = 0,
-            LastSentAt = now,
+            LastSentAt = challenge.Now,
         });
 
         return Task.CompletedTask;

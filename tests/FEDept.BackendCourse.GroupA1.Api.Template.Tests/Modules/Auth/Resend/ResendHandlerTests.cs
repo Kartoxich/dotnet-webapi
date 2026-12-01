@@ -43,12 +43,11 @@ public class ResendHandlerTests
         Assert.Equal("user@example.com", mail.Sent[0].Email);
         Assert.Matches("^[0-9]{6}$", mail.Sent[0].Secret);
         Assert.Equal(ChallengeMethod.Otp, mail.Sent[0].Method);
-        Assert.Equal(UserId, mail.Sent[0].AttemptId);
-        Assert.Equal(TimeSpan.FromSeconds(60), mail.Sent[0].ResendAfter);
-        Assert.True(mail.Sent[0].ExpiresAt > DateTimeOffset.UtcNow);
+        Assert.Equal(TimeSpan.FromMinutes(10), mail.Sent[0].Ttl);
 
         ConfirmationTicket ticket = Assert.IsType<ResendResult.Accepted>(r).Ticket!;
-        Assert.Equal(mail.Sent[0].AttemptId, ticket.AttemptId);
+        Assert.NotEqual(Guid.Empty, ticket.AttemptId);
+        Assert.True(ticket.ExpiresAt > DateTimeOffset.UtcNow);
         Assert.Equal(TimeSpan.FromMinutes(10), ticket.Ttl);
         Assert.Equal(TimeSpan.FromSeconds(60), ticket.ResendAfter);
         Assert.DoesNotContain(mail.Sent[0].Secret,
@@ -127,7 +126,6 @@ public class ResendHandlerTests
         Assert.Equal(ChallengeMethod.MagicLink, c.LastMethod);
         Assert.Equal(ChallengeMethod.MagicLink, mail.Sent[0].Method);
         Assert.Equal(ChallengeMethod.MagicLink, Assert.IsType<ResendResult.Accepted>(r).Ticket!.Method);
-        Assert.Null(mail.Sent[0].AttemptId);
         Assert.DoesNotContain('+', mail.Sent[0].Secret);
         Assert.DoesNotContain('/', mail.Sent[0].Secret);
         Assert.Equal(43, mail.Sent[0].Secret.Length);
@@ -144,8 +142,7 @@ public class ResendHandlerTests
 
         Assert.Equal(ChallengeMethod.Otp, c.LastMethod);
         Assert.Matches("^[0-9]{6}$", mail.Sent[0].Secret);
-        Assert.Equal(UserId, mail.Sent[0].AttemptId);
-        Assert.Equal(UserId, Assert.IsType<ResendResult.Accepted>(r).Ticket!.AttemptId);
+        Assert.Equal(c.LastIssuedId, Assert.IsType<ResendResult.Accepted>(r).Ticket!.AttemptId);
     }
 
     [Fact]

@@ -4,21 +4,9 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 
 public interface IChallengeRepository
 {
-    Task<CodeIssue> IssueAsync(
-        Guid userId,
-        ChallengeMethod method,
-        byte[] secretHash,
-        DateTimeOffset expiresAt,
-        TimeSpan cooldown,
-        CancellationToken ct);
+    Task<IssuedChallenge> IssueAsync(Guid userId, ChallengeIssuance challenge, TimeSpan cooldown, CancellationToken ct);
 
-    Task AddAsync(
-        Guid userId,
-        ChallengeMethod method,
-        byte[] secretHash,
-        DateTimeOffset expiresAt,
-        DateTimeOffset now,
-        CancellationToken ct);
+    Task AddAsync(Guid userId, ChallengeIssuance challenge, CancellationToken ct);
 
     Task<AttemptInfo?> FindLiveAsync(Guid attemptId, CancellationToken ct);
 

@@ -68,10 +68,9 @@ public class RegisterHandlerTests
         var pending = Assert.IsType<RegisterResult.Pending>(r);
         Assert.Equal(ChallengeMethod.MagicLink, c.LastMethod);
         Assert.Equal(ChallengeMethod.MagicLink, mail.Sent[0].Method);
-        Assert.Null(mail.Sent[0].AttemptId);
         Assert.DoesNotContain('+', mail.Sent[0].Secret);
         Assert.DoesNotContain('/', mail.Sent[0].Secret);
-        Assert.Equal(Guid.Empty, pending.Ticket.AttemptId);
+        Assert.NotEqual(Guid.Empty, pending.Ticket.AttemptId);
     }
 
     [Fact]
@@ -90,10 +89,8 @@ public class RegisterHandlerTests
         Assert.Equal("user@example.com", sent.Email);
         Assert.Equal(ChallengeMethod.Otp, sent.Method);
         Assert.Matches("^[0-9]{6}$", sent.Secret);
-        Assert.NotEqual(Guid.Empty, sent.AttemptId);
         Assert.Equal(TimeSpan.FromMinutes(10), sent.Ttl);
-        Assert.Equal(TimeSpan.FromSeconds(60), sent.ResendAfter);
-        Assert.True(sent.ExpiresAt > DateTimeOffset.UtcNow);
+        Assert.NotEqual(Guid.Empty, Assert.IsType<RegisterResult.Pending>(r).Ticket.AttemptId);
     }
 
     [Fact]
@@ -105,8 +102,9 @@ public class RegisterHandlerTests
             .RegisterAsync("user@example.com", "secret12", default);
 
         ConfirmationTicket ticket = Assert.IsType<RegisterResult.Pending>(r).Ticket;
-        Assert.Equal(mail.Sent[0].AttemptId, ticket.AttemptId);
-        Assert.Equal(mail.Sent[0].ExpiresAt, ticket.ExpiresAt);
+        Assert.Equal(TimeSpan.FromMinutes(10), ticket.Ttl);
+        Assert.Equal(TimeSpan.FromSeconds(60), ticket.ResendAfter);
+        Assert.True(ticket.ExpiresAt > DateTimeOffset.UtcNow);
 
         Assert.DoesNotContain(mail.Sent[0].Secret,
             System.Text.Json.JsonSerializer.Serialize(ticket));

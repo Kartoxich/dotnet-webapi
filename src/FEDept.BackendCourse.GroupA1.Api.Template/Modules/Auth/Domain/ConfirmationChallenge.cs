@@ -13,39 +13,44 @@ public static class ConfirmationChallenge
         _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unknown challenge method"),
     };
 
-    public static (ConfirmationMessage Message, byte[] Hash) New(
-        string email,
-        Guid userId,
+    public static (ChallengeIssuance Issuance, string Secret, TimeSpan Ttl, TimeSpan ResendAfter) New(
         ChallengeMethod method,
         CodeOptions code,
         ResendOptions resend)
     {
-        DateTimeOffset expiresAt = DateTimeOffset.UtcNow.AddMinutes(code.TtlMinutes);
-        var ttl = TimeSpan.FromMinutes(code.TtlMinutes);
-        var resendAfter = TimeSpan.FromSeconds(resend.CooldownSeconds);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset expiresAt = now.AddMinutes(code.TtlMinutes);
 
-        (string secret, Guid? attemptId, byte[] hash) = method switch
+        (string secret, byte[] hash) = method switch
         {
-            ChallengeMethod.Otp => IssueOtp(userId, code.KeyBytes),
+            ChallengeMethod.Otp => IssueOtp(code.KeyBytes),
             ChallengeMethod.MagicLink => IssueToken(code.KeyBytes),
             _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unknown challenge method"),
         };
 
-        var message = new ConfirmationMessage(
-            email, method, secret, attemptId, expiresAt, ttl, resendAfter);
+        var issuance = new ChallengeIssuance(
+            Guid.CreateVersion7(),
+            method,
+            hash,
+            expiresAt,
+            now);
 
-        return (message, hash);
+        return (
+            issuance,
+            secret,
+            TimeSpan.FromMinutes(code.TtlMinutes),
+            TimeSpan.FromSeconds(resend.CooldownSeconds));
     }
 
-    private static (string Secret, Guid? AttemptId, byte[] Hash) IssueOtp(Guid userId, byte[] key)
+    private static (string Secret, byte[] Hash) IssueOtp(byte[] key)
     {
         var (code, hash) = ConfirmationCode.New(key);
-        return (code, userId, hash);
+        return (code, hash);
     }
 
-    private static (string Secret, Guid? AttemptId, byte[] Hash) IssueToken(byte[] key)
+    private static (string Secret, byte[] Hash) IssueToken(byte[] key)
     {
         byte[] token = ConfirmationToken.New();
-        return (ConfirmationToken.Encode(token), null, CodeProtector.ProtectBytes(token, key));
+        return (ConfirmationToken.Encode(token), CodeProtector.ProtectBytes(token, key));
     }
 }
