@@ -1,11 +1,12 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Persistence;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 
-public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
+public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, IChallengeAttempts
 {
     public async Task<IssuedChallenge> IssueAsync(
         Guid userId, ChallengeIssuance challenge, TimeSpan cooldown, CancellationToken ct)
@@ -15,7 +16,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
 
         if (live is null)
         {
-            await AddAsync(userId, challenge, ct);
+            Add(userId, challenge);
             return new IssuedChallenge(CodeIssue.Issued, challenge.Id);
         }
 
@@ -33,7 +34,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
         return new IssuedChallenge(CodeIssue.Issued, live.Id);
     }
 
-    public Task AddAsync(Guid userId, ChallengeIssuance challenge, CancellationToken ct)
+    private void Add(Guid userId, ChallengeIssuance challenge)
     {
         db.RegistrationChallenges.Add(new RegistrationChallenge
         {
@@ -45,8 +46,6 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
             Attempts = 0,
             LastSentAt = challenge.Now,
         });
-
-        return Task.CompletedTask;
     }
 
     public async Task<AttemptInfo?> FindLiveAsync(Guid attemptId, CancellationToken ct)

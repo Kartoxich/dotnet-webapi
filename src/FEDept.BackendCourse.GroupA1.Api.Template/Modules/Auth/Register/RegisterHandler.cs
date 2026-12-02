@@ -44,18 +44,28 @@ public sealed class RegisterHandler(
             return new RegisterResult.Created(user.Id, normalized);
         }
 
-        switch (await pendingRegistration.IssueAsync(user, ct))
+        return await pendingRegistration.IssueAsync(user, ct) switch
         {
-            case PendingRegistrationResult.MailFailed:
-                return new RegisterResult.MailFailed(user.Id, normalized);
+            PendingRegistrationResult.Issued issued => Pending(user.Id, normalized, issued.Ticket),
 
-            case PendingRegistrationResult.Issued issued:
-                logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, user.Id);
-                return new RegisterResult.Pending(user.Id, normalized, issued.Ticket);
+            PendingRegistrationResult.Throttled => throw EmailTaken(),
 
-            default:
-                throw new UnreachableException();
-        }
+            PendingRegistrationResult.MailFailed => new RegisterResult.MailFailed(user.Id, normalized),
+
+            _ => throw new UnreachableException(),
+        };
+    }
+
+    private RegisterResult Pending(Guid id, string email, ConfirmationTicket ticket)
+    {
+        logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, id);
+        return new RegisterResult.Pending(id, email, ticket);
+    }
+
+    private EmailAlreadyTakenException EmailTaken()
+    {
+        logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
+        return new EmailAlreadyTakenException();
     }
 
     private async Task RejectKnownEmailAsync(string email, CancellationToken ct)
@@ -65,8 +75,7 @@ public sealed class RegisterHandler(
             return;
         }
 
-        logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
-        throw new EmailAlreadyTakenException();
+        throw EmailTaken();
     }
 
     private async Task SaveAsync(CancellationToken ct)
@@ -78,8 +87,7 @@ public sealed class RegisterHandler(
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg &&
                                            pg.SqlState == PostgresErrorCodes.UniqueViolation)
         {
-            logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
-            throw new EmailAlreadyTakenException();
+            throw EmailTaken();
         }
     }
 }

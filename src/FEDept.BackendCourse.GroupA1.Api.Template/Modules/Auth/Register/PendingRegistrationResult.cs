@@ -8,5 +8,7 @@ public abstract record PendingRegistrationResult
 
     public sealed record Issued(ConfirmationTicket Ticket) : PendingRegistrationResult;
 
+    public sealed record Throttled(TimeSpan RetryAfter) : PendingRegistrationResult;
+
     public sealed record MailFailed : PendingRegistrationResult;
 }

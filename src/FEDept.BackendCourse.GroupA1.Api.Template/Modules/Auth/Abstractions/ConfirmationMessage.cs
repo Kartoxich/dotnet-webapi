@@ -6,8 +6,5 @@ public sealed record ConfirmationMessage(
     string Email,
     ChallengeMethod Method,
     string Secret,
-    TimeSpan Ttl)
-{
-    public ConfirmationTicket Ticket(Guid attemptId, DateTimeOffset expiresAt, TimeSpan resendAfter) =>
-        new(Method, attemptId, expiresAt, Ttl, resendAfter);
-}
+    TimeSpan Ttl,
+    ConfirmationTicket Ticket);

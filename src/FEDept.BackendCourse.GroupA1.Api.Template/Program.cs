@@ -9,6 +9,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Security;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
@@ -30,9 +31,12 @@ builder.Services.AddOpenApi()
     .AddScoped<IUserRegistrationRepository>(sp => sp.GetRequiredService<UserRepository>())
     .AddScoped<IUserActivationRepository>(sp => sp.GetRequiredService<UserRepository>())
     .AddScoped<IUserLookupRepository>(sp => sp.GetRequiredService<UserRepository>())
-    .AddScoped<IChallengeRepository, ChallengeRepository>()
+    .AddScoped<ChallengeRepository>()
+    .AddScoped<IChallengeIssuer>(sp => sp.GetRequiredService<ChallengeRepository>())
+    .AddScoped<IChallengeAttempts>(sp => sp.GetRequiredService<ChallengeRepository>())
     .AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>())
     .AddScoped<RegisterHandler>()
+    .AddScoped<ChallengeDelivery>()
     .AddScoped<PendingRegistration>()
     .AddScoped<AttemptConfirmation>()
     .AddScoped<CodeConfirmation>()

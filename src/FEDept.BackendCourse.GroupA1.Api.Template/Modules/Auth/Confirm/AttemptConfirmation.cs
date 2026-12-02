@@ -4,7 +4,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 public sealed class AttemptConfirmation(
     IUserActivationRepository users,
-    IChallengeRepository challenges,
+    IChallengeAttempts challenges,
     IUnitOfWork unitOfWork,
     ILogger<AttemptConfirmation> logger)
 {

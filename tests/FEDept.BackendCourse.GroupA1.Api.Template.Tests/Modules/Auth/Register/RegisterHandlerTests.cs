@@ -1,6 +1,7 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using Microsoft.EntityFrameworkCore;
@@ -53,8 +54,9 @@ public class RegisterHandlerTests
         FakeUnitOfWork? w = null,
         bool requireConfirmation = true,
         string method = "otp") =>
-        new(c ?? new FakeChallenges(), mail, w ?? new FakeUnitOfWork(), Options, ResendOpts,
-            RegistrationOpts(requireConfirmation, method), NullLogger<PendingRegistration>.Instance);
+        new(new ChallengeDelivery(c ?? new FakeChallenges(), mail, Options, ResendOpts,
+                RegistrationOpts(requireConfirmation, method), NullLogger<ChallengeDelivery>.Instance),
+            w ?? new FakeUnitOfWork());
 
     [Fact]
     public async Task RegisterAsync_MagicLink_SendsALinkAndNoAttemptId()
@@ -184,6 +186,18 @@ public class RegisterHandlerTests
                 .RegisterAsync("user@example.com", "secret12", default));
 
         Assert.Equal(2, w.SaveCount);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_ChallengeThrottled_SendsNoMail()
+    {
+        var mail = new FakeEmailSender();
+
+        await Assert.ThrowsAsync<EmailAlreadyTakenException>(() =>
+            Build(new FakeUsers(), mail, new FakeChallenges { IssueResult = CodeIssue.Throttled })
+                .RegisterAsync("user@example.com", "secret12", default));
+
+        Assert.Empty(mail.Sent);
     }
 
     [Fact]

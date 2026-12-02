@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Xunit;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 using FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
@@ -25,11 +26,15 @@ public class ResendHandlerTests
         Microsoft.Extensions.Options.Options.Create(
             new RegistrationOptions { PerMinute = 5, RequireConfirmation = true, Method = method });
 
+    private static ChallengeDelivery Delivery(
+        FakeChallenges c, IEmailSender mail, string method = "otp") =>
+        new(c, mail, Options, ResendOpts, RegistrationOpts(method), NullLogger<ChallengeDelivery>.Instance);
+
     private static ResendHandler Build(
-        FakeUsers u, FakeChallenges c, FakeEmailSender? mail = null, FakeUnitOfWork? w = null,
+        FakeUsers u, FakeChallenges c, IEmailSender? mail = null, FakeUnitOfWork? w = null,
         string method = "otp") =>
-        new(u, c, mail ?? new FakeEmailSender(), w ?? new FakeUnitOfWork(),
-            Options, ResendOpts, RegistrationOpts(method), NullLogger<ResendHandler>.Instance);
+        new(u, Delivery(c, mail ?? new FakeEmailSender(), method), w ?? new FakeUnitOfWork(),
+            ResendOpts, NullLogger<ResendHandler>.Instance);
 
     [Fact]
     public async Task ResendAsync_Issued_MailsExactlyOnceWithSixDigits()
@@ -81,9 +86,8 @@ public class ResendHandlerTests
     [Fact]
     public async Task ResendAsync_MailFails_ReturnsMailFailed()
     {
-        ResendResult r = await new ResendHandler(new FakeUsers { IdByEmail = UserId },
-            new FakeChallenges(), new BrokenEmailSender(), new FakeUnitOfWork(),
-            Options, ResendOpts, RegistrationOpts("otp"), NullLogger<ResendHandler>.Instance)
+        ResendResult r = await Build(new FakeUsers { IdByEmail = UserId },
+                new FakeChallenges(), new BrokenEmailSender())
             .ResendAsync("user@example.com", default);
 
         Assert.IsType<ResendResult.MailFailed>(r);

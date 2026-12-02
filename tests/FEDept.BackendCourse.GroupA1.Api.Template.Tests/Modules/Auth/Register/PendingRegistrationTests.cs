@@ -1,6 +1,6 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
-using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -25,13 +25,16 @@ public class PendingRegistrationTests
         Microsoft.Extensions.Options.Options.Create(
             new RegistrationOptions { PerMinute = 5, RequireConfirmation = true, Method = method });
 
+    private static ChallengeDelivery Delivery(IEmailSender mail, FakeChallenges challenges, string method = "otp") =>
+        new(challenges, mail, Options, ResendOpts,
+            RegistrationOpts(method), NullLogger<ChallengeDelivery>.Instance);
+
     private static PendingRegistration Build(
         IEmailSender mail,
         FakeChallenges challenges,
         FakeUnitOfWork work,
         string method = "otp") =>
-        new(challenges, mail, work, Options, ResendOpts,
-            RegistrationOpts(method), NullLogger<PendingRegistration>.Instance);
+        new(Delivery(mail, challenges, method), work);
 
     private static User PendingUser() =>
         User.Register("user@example.com", "hash", requireConfirmation: true);
@@ -92,13 +95,15 @@ public class PendingRegistrationTests
     }
 
     [Fact]
-    public async Task IssueAsync_ChallengeThrottled_ReportsTheEmailAsTaken()
+    public async Task IssueAsync_ChallengeThrottled_ReportsThrottledWithTheCooldown()
     {
         var challenges = new FakeChallenges { IssueResult = CodeIssue.Throttled };
 
-        await Assert.ThrowsAsync<EmailAlreadyTakenException>(() =>
-            Build(new FakeEmailSender(), challenges, new FakeUnitOfWork())
-                .IssueAsync(PendingUser(), default));
+        PendingRegistrationResult result = await Build(new FakeEmailSender(), challenges, new FakeUnitOfWork())
+            .IssueAsync(PendingUser(), default);
+
+        Assert.Equal(TimeSpan.FromSeconds(60),
+            Assert.IsType<PendingRegistrationResult.Throttled>(result).RetryAfter);
     }
 
     [Fact]
@@ -107,8 +112,7 @@ public class PendingRegistrationTests
         var mail = new FakeEmailSender();
         var challenges = new FakeChallenges { IssueResult = CodeIssue.Throttled };
 
-        await Assert.ThrowsAsync<EmailAlreadyTakenException>(() =>
-            Build(mail, challenges, new FakeUnitOfWork()).IssueAsync(PendingUser(), default));
+        await Build(mail, challenges, new FakeUnitOfWork()).IssueAsync(PendingUser(), default);
 
         Assert.Empty(mail.Sent);
     }

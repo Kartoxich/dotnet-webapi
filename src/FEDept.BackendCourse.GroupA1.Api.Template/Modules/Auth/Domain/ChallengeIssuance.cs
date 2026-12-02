@@ -1,4 +1,6 @@
-namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+
+namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 
 public sealed record ChallengeIssuance(
     Guid Id,

@@ -1,5 +1,6 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
@@ -50,7 +51,7 @@ internal sealed class FakePasswordHasher : IPasswordHasher
     public string Hash(string password) => $"hashed:{password}";
 }
 
-internal sealed class FakeChallenges : IChallengeRepository
+internal sealed class FakeChallenges : IChallengeIssuer, IChallengeAttempts
 {
     public AttemptInfo? Attempt { get; init; }
     public CodeIssue IssueResult { get; init; } = CodeIssue.Issued;
@@ -58,7 +59,6 @@ internal sealed class FakeChallenges : IChallengeRepository
     public bool ChargeResult { get; init; } = true;
     public bool MarkConsumedCalled { get; private set; }
     public int IssueCalls { get; private set; }
-    public int AddCalls { get; private set; }
     public int WrongAttemptCalls { get; private set; }
     public int? LastMaxAttempts { get; private set; }
     public TimeSpan? LastCooldown { get; private set; }
@@ -80,15 +80,6 @@ internal sealed class FakeChallenges : IChallengeRepository
         LastSecretHash = challenge.SecretHash;
         LastIssuedId = challenge.Id;
         return Task.FromResult(new IssuedChallenge(IssueResult, challenge.Id));
-    }
-
-    public Task AddAsync(Guid u, ChallengeIssuance challenge, CancellationToken ct)
-    {
-        AddCalls++;
-        LastMethod = challenge.Method;
-        LastSecretHash = challenge.SecretHash;
-        LastIssuedId = challenge.Id;
-        return Task.CompletedTask;
     }
 
     public Task<AttemptInfo?> FindLiveBySecretHashAsync(byte[] hash, CancellationToken ct)
