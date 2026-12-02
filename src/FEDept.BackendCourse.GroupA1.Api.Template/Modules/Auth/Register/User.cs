@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 public class User
@@ -8,6 +10,8 @@ public class User
     public UserStatus Status { get; set; } = UserStatus.Pending;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+    [Timestamp]
+    public byte[] RowVersion { get; set; }
 
     public bool IsActive => Status == UserStatus.Active;
 
