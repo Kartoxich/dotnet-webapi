@@ -21,6 +21,10 @@ public class EmailValidatorTests
     [InlineData("@example.com")]
     [InlineData("user@localhost")]
     [InlineData("two@@example.com")]
+    [InlineData("test@@example.com")]
+    [InlineData("user@example..com")]
+    [InlineData("user@.example.com")]
+    [InlineData("user@example.com.")]
     [InlineData("user name@example.com")]
     public void Validate_Rejects(string? email)
         => Assert.NotNull(EmailValidator.Validate(email));

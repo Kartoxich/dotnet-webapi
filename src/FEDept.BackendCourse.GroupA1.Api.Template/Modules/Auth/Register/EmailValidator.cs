@@ -4,7 +4,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 public static partial class EmailValidator
 {
-    private const string EmailPattern = @"^[^@\s]+@[^@\s]+\.[^@\s]+\z";
+    private const string EmailPattern = @"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+\z";
 
     [GeneratedRegex(EmailPattern, RegexOptions.CultureInvariant)]
     private static partial Regex EmailRegex();
