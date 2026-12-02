@@ -26,18 +26,24 @@ public sealed class UserRepository(AppDbContext db)
         return id == Guid.Empty ? null : id;
     }
 
-    public async Task<ConfirmedUser?> TryMarkActiveAsync(Guid id, CancellationToken ct)
+    public async Task<ConfirmedUser?> TryMarkActiveAsync(
+        Guid id, DateTimeOffset now, CancellationToken ct)
     {
-        User? user = await db.Users.FirstOrDefaultAsync(
-            x => x.Id == id && x.Status == UserStatus.Pending, ct);
+        int rows = await db.Users
+            .Where(u => u.Id == id && u.Status == UserStatus.Pending)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.Status, UserStatus.Active)
+                .SetProperty(u => u.UpdatedAt, now), ct);
 
-        if (user is null)
+        if (rows == 0)
         {
             return null;
         }
 
-        user.Status = UserStatus.Active;
-        return new ConfirmedUser(user.Id, user.Email);
+        return await db.Users.AsNoTracking()
+            .Where(u => u.Id == id)
+            .Select(u => new ConfirmedUser(u.Id, u.Email))
+            .SingleAsync(ct);
     }
 
     public async Task<Guid?> FindPendingIdByEmailAsync(string email, CancellationToken ct)

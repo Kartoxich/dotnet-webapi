@@ -13,7 +13,9 @@ public sealed class AttemptConfirmation(
 
     private async Task<ConfirmResult> ActivateAndConsumeAsync(AttemptInfo attempt, CancellationToken ct)
     {
-        ConfirmedUser? activated = await users.TryMarkActiveAsync(attempt.UserId, ct);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        ConfirmedUser? activated = await users.TryMarkActiveAsync(attempt.UserId, now, ct);
         if (activated is null)
         {
             logger.LogWarning("{Event}: activation lost", AuthAuditEvents.ConfirmRejected);

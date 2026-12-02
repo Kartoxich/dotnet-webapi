@@ -58,7 +58,7 @@ public class AuthProblemTests
     }
 
     [Fact]
-    public void Throttled_RoundsTheRetryAfterUpToWholeSeconds()
+    public async Task Throttled_RoundsTheRetryAfterUpToWholeSeconds()
     {
         IResult result = ResendResponses.From(
             new ResendResult.Throttled(TimeSpan.FromMilliseconds(90500)));
@@ -67,7 +67,8 @@ public class AuthProblemTests
         {
             RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider(),
         };
-        result.ExecuteAsync(context).GetAwaiter().GetResult();
+
+        await result.ExecuteAsync(context);
 
         Assert.Equal("91", context.Response.Headers.RetryAfter);
     }

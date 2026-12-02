@@ -19,6 +19,7 @@ internal sealed class FakeUsers
     public bool AddCalled { get; private set; }
     public bool FindCalled { get; private set; }
     public Guid? ActivatedId { get; private set; }
+    public DateTimeOffset? ActivatedAt { get; private set; }
     public bool ActivationResult { get; init; } = true;
 
     public Task<Guid> AddAsync(User user, CancellationToken ct)
@@ -34,9 +35,10 @@ internal sealed class FakeUsers
     { FindCalled = true; return Task.FromResult(IdByEmail); }
     public Task<Guid?> FindPendingIdByEmailAsync(string e, CancellationToken ct)
     { FindCalled = true; return Task.FromResult(Pending ? IdByEmail : null); }
-    public Task<ConfirmedUser?> TryMarkActiveAsync(Guid id, CancellationToken ct)
+    public Task<ConfirmedUser?> TryMarkActiveAsync(Guid id, DateTimeOffset now, CancellationToken ct)
     {
         ActivatedId = id;
+        ActivatedAt = now;
         return Task.FromResult(ActivationResult
             ? new ConfirmedUser(id, $"{id:N}@example.com")
             : null);

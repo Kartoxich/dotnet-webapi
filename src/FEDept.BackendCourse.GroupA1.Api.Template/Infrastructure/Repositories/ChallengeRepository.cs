@@ -54,7 +54,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         return await db.RegistrationChallenges.AsNoTracking()
-            .Where(c => c.Id == attemptId && c.ConsumedAt == null && c.ExpiresAt > now)
+            .Where(c => c.Id == attemptId && c.ConsumedAt == null)
             .Select(c => new AttemptInfo(c.Id, c.UserId, c.SecretHash, c.Attempts))
             .FirstOrDefaultAsync(ct);
     }
@@ -64,7 +64,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         return await db.RegistrationChallenges.AsNoTracking()
-            .Where(c => c.SecretHash == secretHash && c.ConsumedAt == null && c.ExpiresAt > now)
+            .Where(c => c.SecretHash == secretHash && c.ConsumedAt == null)
             .Select(c => new AttemptInfo(c.Id, c.UserId, c.SecretHash, c.Attempts))
             .FirstOrDefaultAsync(ct);
     }
@@ -75,7 +75,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeRepository
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         var rows = await db.RegistrationChallenges
-            .Where(c => c.Id == attemptId && c.ConsumedAt == null && c.ExpiresAt > now)
+            .Where(c => c.Id == attemptId && c.ConsumedAt == null)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.Attempts, c => c.Attempts + 1)
                 .SetProperty(c => c.ConsumedAt,
