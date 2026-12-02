@@ -57,6 +57,12 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Migrations
                         .HasColumnName("method")
                         .HasDefaultValueSql("'otp'");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bytea");
+
                     b.Property<byte[]>("SecretHash")
                         .IsRequired()
                         .HasColumnType("bytea")
