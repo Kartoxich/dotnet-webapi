@@ -15,8 +15,7 @@ public sealed class TokenConfirmation(
 
     public async Task<ConfirmResult> ConfirmAsync(ConfirmRequest request, CancellationToken ct)
     {
-        byte[]? raw = ConfirmationToken.Decode(request.Token!);
-        if (raw is null)
+        if (request.Token is not { } token || ConfirmationToken.Decode(token) is not { } raw)
         {
             logger.LogWarning("{Event}: malformed token", AuthAuditEvents.ConfirmRejected);
             return new ConfirmResult.InvalidCode();

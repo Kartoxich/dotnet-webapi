@@ -8,6 +8,9 @@ public static class ConfirmValidator
             ? ValidateToken(token)
             : ValidateCode(attemptId, code);
 
+    public static bool IsCodeRequest(Guid? attemptId, string? token) =>
+        token is null && attemptId is not null && attemptId != Guid.Empty;
+
     private static IReadOnlyDictionary<string, string[]> ValidateCode(Guid? attemptId, string? code)
     {
         var errors = new Dictionary<string, string[]>();

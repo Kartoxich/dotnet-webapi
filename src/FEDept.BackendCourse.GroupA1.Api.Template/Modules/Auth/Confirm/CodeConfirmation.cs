@@ -14,7 +14,13 @@ public sealed class CodeConfirmation(
 
     public async Task<ConfirmResult> ConfirmAsync(ConfirmRequest request, CancellationToken ct)
     {
-        AttemptInfo? attempt = await challenges.FindLiveAsync(request.AttemptId!.Value, ct);
+        if (request.AttemptId is not { } attemptId)
+        {
+            logger.LogWarning("{Event}: code request without an attempt id", AuthAuditEvents.ConfirmRejected);
+            return new ConfirmResult.InvalidCode();
+        }
+
+        AttemptInfo? attempt = await challenges.FindLiveAsync(attemptId, ct);
         if (attempt is null)
         {
             logger.LogWarning("{Event}: no live attempt for the id", AuthAuditEvents.ConfirmRejected);
@@ -27,7 +33,8 @@ public sealed class CodeConfirmation(
             return new ConfirmResult.AttemptsExhausted();
         }
 
-        if (!CodeProtector.Matches(request.Code!, _codeOptions.KeyBytes, attempt.SecretHash))
+        if (request.Code is not { } code
+            || !CodeProtector.Matches(code, _codeOptions.KeyBytes, attempt.SecretHash))
         {
             return await ChargeWrongAttemptAsync(attempt, ct);
         }

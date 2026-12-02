@@ -65,4 +65,23 @@ public class ConfirmValidatorTests
 
         Assert.Empty(errors);
     }
+
+    [Fact]
+    public void IsCodeRequest_WithAnAttemptIdAndNoToken_IsTrue()
+    {
+        Assert.True(ConfirmValidator.IsCodeRequest(AttemptId, null));
+    }
+
+    [Fact]
+    public void IsCodeRequest_WithAToken_IsFalseEvenWhenTheAttemptIdIsPresent()
+    {
+        Assert.False(ConfirmValidator.IsCodeRequest(AttemptId, "abc-def_123"));
+    }
+
+    [Fact]
+    public void IsCodeRequest_WithoutAUsableAttemptId_IsFalse()
+    {
+        Assert.False(ConfirmValidator.IsCodeRequest(null, null));
+        Assert.False(ConfirmValidator.IsCodeRequest(Guid.Empty, null));
+    }
 }

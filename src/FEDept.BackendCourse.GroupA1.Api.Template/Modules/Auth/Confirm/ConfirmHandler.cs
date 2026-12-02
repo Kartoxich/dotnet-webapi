@@ -20,7 +20,9 @@ public sealed class ConfirmHandler(
 
         var request = new ConfirmRequest(attemptId, code, token);
 
-        IConfirmationStrategy strategy = token is not null ? byToken : byCode;
+        IConfirmationStrategy strategy = ConfirmValidator.IsCodeRequest(attemptId, token)
+            ? byCode
+            : byToken;
 
         return await strategy.ConfirmAsync(request, ct);
     }
