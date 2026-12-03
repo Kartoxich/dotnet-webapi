@@ -1,16 +1,16 @@
 using System.Diagnostics;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Persistence;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Npgsql;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 public sealed class RegisterHandler(
     IUserRegistrationRepository users,
-    PendingRegistration pendingRegistration,
+    IPendingRegistration pendingRegistration,
     IPasswordHasher hasher,
     IUnitOfWork unitOfWork,
     IOptions<RegistrationOptions> registrationOptions,
@@ -39,27 +39,27 @@ public sealed class RegisterHandler(
 
         if (user.IsActive)
         {
-            await SaveAsync(ct);
+            await unitOfWork.SaveOrThrowEmailTakenAsync(ct);
             logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, user.Id);
             return new RegisterResult.Created(user.Id, normalized);
         }
 
         return await pendingRegistration.IssueAsync(user, ct) switch
         {
-            PendingRegistrationResult.Issued issued => Pending(user.Id, normalized, issued.Ticket),
+            ChallengeDeliveryResult.Sent sent => Pending(user.Id, sent.Ticket),
 
-            PendingRegistrationResult.Throttled => throw EmailTaken(),
+            ChallengeDeliveryResult.Throttled => throw EmailTaken(),
 
-            PendingRegistrationResult.MailFailed => new RegisterResult.MailFailed(user.Id, normalized),
+            ChallengeDeliveryResult.MailFailed => new RegisterResult.MailFailed(),
 
             _ => throw new UnreachableException(),
         };
     }
 
-    private RegisterResult Pending(Guid id, string email, ConfirmationTicket ticket)
+    private RegisterResult Pending(Guid userId, ConfirmationTicket ticket)
     {
-        logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, id);
-        return new RegisterResult.Pending(id, email, ticket);
+        logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
+        return new RegisterResult.Pending(ticket);
     }
 
     private EmailAlreadyTakenException EmailTaken()
@@ -76,18 +76,5 @@ public sealed class RegisterHandler(
         }
 
         throw EmailTaken();
-    }
-
-    private async Task SaveAsync(CancellationToken ct)
-    {
-        try
-        {
-            await unitOfWork.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg &&
-                                           pg.SqlState == PostgresErrorCodes.UniqueViolation)
-        {
-            throw EmailTaken();
-        }
     }
 }

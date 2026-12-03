@@ -9,5 +9,6 @@ public sealed class CodeOptions
     public required int TtlMinutes { get; init; }
     public required string Key { get; init; }
 
-    public byte[] KeyBytes => Encoding.UTF8.GetBytes(Key);
+    private byte[]? _keyBytes;
+    public byte[] KeyBytes => _keyBytes ??= Encoding.UTF8.GetBytes(Key);
 }

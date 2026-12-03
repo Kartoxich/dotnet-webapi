@@ -1,4 +1,5 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Email.Templates;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using MailKit;
@@ -10,19 +11,22 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Email;
 
 public sealed class SmtpEmailSender(
     IOptions<SmtpOptions> options,
-    IOptions<EmailOptions> emailOptions) : IEmailSender
+    IEnumerable<IConfirmationEmailTemplate> templates) : IEmailSender
 {
     private readonly SmtpOptions _options = options.Value;
-    private readonly EmailOptions _emailOptions = emailOptions.Value;
+    private readonly IReadOnlyDictionary<ChallengeMethod, IConfirmationEmailTemplate> _templates =
+        templates.ToDictionary(t => t.Method);
 
     public async Task SendConfirmationAsync(ConfirmationMessage message, CancellationToken ct)
     {
+        if (!_templates.TryGetValue(message.Method, out var template))
+            throw new ArgumentOutOfRangeException(nameof(message.Method), "No template for method");
+
         var mail = new MimeMessage();
         mail.From.Add(MailboxAddress.Parse(_options.From));
         mail.To.Add(new MailboxAddress("", message.Email));
 
-        (mail.Subject, var body) = Render(message);
-
+        (mail.Subject, var body) = template.Render(message.Secret, message.Ttl);
         mail.Body = new BodyBuilder { TextBody = body }.ToMessageBody();
 
         using var client = new SmtpClient();
@@ -30,25 +34,4 @@ public sealed class SmtpEmailSender(
         await client.SendAsync(mail, ct);
         await client.DisconnectAsync(true, ct);
     }
-
-    private (string Subject, string Body) Render(ConfirmationMessage message) =>
-        message.Method switch
-        {
-            ChallengeMethod.Otp => (
-                "Your confirmation code",
-                $"Your confirmation code is {message.Secret}.\r\n\r\n" +
-                $"It expires in {message.Ttl.TotalMinutes:0} minutes.\r\n\r\n" +
-                "If you did not request this, ignore this email."),
-
-            ChallengeMethod.MagicLink => (
-                "Confirm your email",
-                $"Your confirmation token is {message.Secret}.\r\n\r\n" +
-                $"Open this page and enter it:\r\n" +
-                $"{_emailOptions.ConfirmationLinkBaseUrl}\r\n\r\n" +
-                $"It expires in {message.Ttl.TotalMinutes:0} minutes.\r\n\r\n" +
-                "If you did not request this, ignore this email."),
-
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(message), message.Method, "Unknown confirmation method"),
-        };
 }

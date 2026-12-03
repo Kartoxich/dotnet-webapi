@@ -9,7 +9,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 
 public sealed class ResendHandler(
     IUserLookupRepository users,
-    ChallengeDelivery delivery,
+    IChallengeDelivery delivery,
     IUnitOfWork unitOfWork,
     IOptions<ResendOptions> resendOptions,
     ILogger<ResendHandler> logger)

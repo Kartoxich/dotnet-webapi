@@ -6,7 +6,7 @@ public sealed class AttemptConfirmation(
     IUserActivationRepository users,
     IChallengeAttempts challenges,
     IUnitOfWork unitOfWork,
-    ILogger<AttemptConfirmation> logger)
+    ILogger<AttemptConfirmation> logger) : IAttemptConfirmation
 {
     public Task<ConfirmResult> ConfirmAsync(AttemptInfo attempt, CancellationToken ct) =>
         unitOfWork.InTransactionAsync(token => ActivateAndConsumeAsync(attempt, token), ct);

@@ -12,7 +12,7 @@ public sealed class ChallengeDelivery(
     IOptions<CodeOptions> codeOptions,
     IOptions<ResendOptions> resendOptions,
     IOptions<RegistrationOptions> registrationOptions,
-    ILogger<ChallengeDelivery> logger)
+    ILogger<ChallengeDelivery> logger) : IChallengeDelivery
 {
     private readonly CodeOptions _codeOptions = codeOptions.Value;
     private readonly ResendOptions _resendOptions = resendOptions.Value;

@@ -6,7 +6,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 public sealed class CodeConfirmation(
     IChallengeAttempts challenges,
-    AttemptConfirmation attemptConfirmation,
+    IAttemptConfirmation attemptConfirmation,
     IOptions<CodeOptions> codeOptions,
     ILogger<CodeConfirmation> logger) : IConfirmationStrategy
 {

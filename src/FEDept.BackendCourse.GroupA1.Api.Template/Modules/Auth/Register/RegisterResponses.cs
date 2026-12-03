@@ -11,8 +11,8 @@ public static class RegisterResponses
     {
         RegisterResult.Created created => Created(created.Id, created.Email),
 
-        RegisterResult.Pending pending
-            => Results.Accepted(value: ConfirmationTicketResponses.From(pending.Ticket)),
+        RegisterResult.Pending { Ticket: var ticket }
+            => Results.Accepted(value: ConfirmationTicketResponses.From(ticket)),
 
         RegisterResult.MailFailed => MailFailure.Response(),
 

@@ -1,10 +1,10 @@
-using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 public sealed class ConfirmHandler(
-    CodeConfirmation byCode,
-    TokenConfirmation byToken,
+    [FromKeyedServices("otp")] IConfirmationStrategy byCode,
+    [FromKeyedServices("magic_link")] IConfirmationStrategy byToken,
     ILogger<ConfirmHandler> logger)
 {
     public async Task<ConfirmResult> ConfirmAsync(

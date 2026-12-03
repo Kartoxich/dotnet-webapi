@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using FEDept.BackendCourse.GroupA1.Api.Template.Extensions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Email;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Email.Templates;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Errors;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Persistence;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
@@ -36,14 +37,16 @@ builder.Services.AddOpenApi()
     .AddScoped<IChallengeAttempts>(sp => sp.GetRequiredService<ChallengeRepository>())
     .AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>())
     .AddScoped<RegisterHandler>()
-    .AddScoped<ChallengeDelivery>()
-    .AddScoped<PendingRegistration>()
-    .AddScoped<AttemptConfirmation>()
-    .AddScoped<CodeConfirmation>()
-    .AddScoped<TokenConfirmation>()
+    .AddScoped<IChallengeDelivery, ChallengeDelivery>()
+    .AddScoped<IPendingRegistration, PendingRegistration>()
+    .AddScoped<IAttemptConfirmation, AttemptConfirmation>()
+    .AddKeyedScoped<IConfirmationStrategy, CodeConfirmation>("otp")
+    .AddKeyedScoped<IConfirmationStrategy, TokenConfirmation>("magic_link")
     .AddScoped<ConfirmHandler>()
     .AddScoped<ResendHandler>()
     .AddSingleton<IPasswordHasher, BCryptPasswordHasher>()
+    .AddSingleton<IConfirmationEmailTemplate, OtpEmailTemplate>()
+    .AddSingleton<IConfirmationEmailTemplate, MagicLinkEmailTemplate>()
     .AddSingleton<IEmailSender, SmtpEmailSender>()
     .AddAuthRateLimiting()
     .ConfigureHttpJsonOptions(o =>

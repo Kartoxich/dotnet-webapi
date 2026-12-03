@@ -8,9 +8,9 @@ public abstract record RegisterResult
 
     public sealed record Created(Guid Id, string Email) : RegisterResult;
 
-    public sealed record Pending(Guid Id, string Email, ConfirmationTicket Ticket) : RegisterResult;
+    public sealed record Pending(ConfirmationTicket Ticket) : RegisterResult;
 
-    public sealed record MailFailed(Guid Id, string Email) : RegisterResult;
+    public sealed record MailFailed : RegisterResult;
 
     public sealed record InvalidRequest(IReadOnlyDictionary<string, string[]> Errors) : RegisterResult;
 }
