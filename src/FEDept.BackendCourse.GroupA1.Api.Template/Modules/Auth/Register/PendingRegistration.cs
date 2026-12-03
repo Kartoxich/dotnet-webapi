@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
@@ -11,7 +13,15 @@ public sealed class PendingRegistration(
     public Task<PendingRegistrationResult> IssueAsync(User user, CancellationToken ct) =>
         unitOfWork.InTransactionAsync<PendingRegistrationResult>(async token =>
         {
-            await unitOfWork.SaveChangesAsync(token);
+            try
+            {
+                await unitOfWork.SaveChangesAsync(token);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg &&
+                                               pg.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                throw new EmailAlreadyTakenException();
+            }
 
             ChallengeDeliveryResult result = await delivery.DeliverAsync(
                 user.Id, user.Email, TimeSpan.Zero, token);

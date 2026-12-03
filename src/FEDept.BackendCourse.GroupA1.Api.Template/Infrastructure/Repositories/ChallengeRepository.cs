@@ -53,7 +53,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         return await db.RegistrationChallenges.AsNoTracking()
-            .Where(c => c.Id == attemptId && c.ConsumedAt == null)
+            .Where(c => c.Id == attemptId && c.ConsumedAt == null && c.ExpiresAt > now)
             .Select(c => new AttemptInfo(c.Id, c.UserId, c.SecretHash, c.Attempts))
             .FirstOrDefaultAsync(ct);
     }
@@ -63,7 +63,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         return await db.RegistrationChallenges.AsNoTracking()
-            .Where(c => c.SecretHash == secretHash && c.ConsumedAt == null)
+            .Where(c => c.SecretHash == secretHash && c.ConsumedAt == null && c.ExpiresAt > now)
             .Select(c => new AttemptInfo(c.Id, c.UserId, c.SecretHash, c.Attempts))
             .FirstOrDefaultAsync(ct);
     }
