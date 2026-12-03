@@ -6,24 +6,17 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 
 public static class ConfirmationChallenge
 {
-    public static ChallengeMethod FromConfig(string method) => method switch
-    {
-        "otp" => ChallengeMethod.Otp,
-        "magic_link" => ChallengeMethod.MagicLink,
-        _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unknown challenge method"),
-    };
-
     public static (ChallengeIssuance Issuance, string Secret, TimeSpan Ttl, TimeSpan ResendAfter) New(
         ChallengeMethod method,
         CodeOptions code,
         ResendOptions resend)
     {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        DateTimeOffset expiresAt = now.AddMinutes(code.TtlMinutes);
+        DateTimeOffset issuedAt = DateTimeOffset.UtcNow;
+        DateTimeOffset expiresAt = issuedAt.AddMinutes(code.TtlMinutes);
 
         (string secret, byte[] hash) = method switch
         {
-            ChallengeMethod.Otp => IssueOtp(code.KeyBytes),
+            ChallengeMethod.Otp => ConfirmationCode.New(code.KeyBytes),
             ChallengeMethod.MagicLink => IssueToken(code.KeyBytes),
             _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unknown challenge method"),
         };
@@ -33,19 +26,13 @@ public static class ConfirmationChallenge
             method,
             hash,
             expiresAt,
-            now);
+            issuedAt);
 
         return (
             issuance,
             secret,
             TimeSpan.FromMinutes(code.TtlMinutes),
             TimeSpan.FromSeconds(resend.CooldownSeconds));
-    }
-
-    private static (string Secret, byte[] Hash) IssueOtp(byte[] key)
-    {
-        var (code, hash) = ConfirmationCode.New(key);
-        return (code, hash);
     }
 
     private static (string Secret, byte[] Hash) IssueToken(byte[] key)

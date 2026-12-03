@@ -21,7 +21,7 @@ public sealed class ChallengeDelivery(
     public async Task<ChallengeDeliveryResult> DeliverAsync(
         Guid userId, string email, TimeSpan cooldown, CancellationToken ct)
     {
-        ChallengeMethod method = ConfirmationChallenge.FromConfig(_registrationOptions.Method);
+        ChallengeMethod method = ChallengeMethodExtensions.FromColumn(_registrationOptions.Method);
 
         (ChallengeIssuance issuance, string secret, TimeSpan ttl, TimeSpan resendAfter) =
             ConfirmationChallenge.New(method, _codeOptions, _resendOptions);

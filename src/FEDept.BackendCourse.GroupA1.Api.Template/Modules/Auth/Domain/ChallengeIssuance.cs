@@ -7,4 +7,4 @@ public sealed record ChallengeIssuance(
     ChallengeMethod Method,
     byte[] SecretHash,
     DateTimeOffset ExpiresAt,
-    DateTimeOffset Now);
+    DateTimeOffset IssuedAt);

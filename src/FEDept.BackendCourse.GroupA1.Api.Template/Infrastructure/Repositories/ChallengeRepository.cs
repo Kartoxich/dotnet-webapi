@@ -20,12 +20,12 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
             return new IssuedChallenge(CodeIssue.Issued, challenge.Id);
         }
 
-        if (live.LastSentAt > challenge.Now - cooldown)
+        if (live.LastSentAt > challenge.IssuedAt - cooldown)
         {
             return new IssuedChallenge(CodeIssue.Throttled, live.Id);
         }
 
-        live.LastSentAt = challenge.Now;
+        live.LastSentAt = challenge.IssuedAt;
         live.SecretHash = challenge.SecretHash;
         live.Method = challenge.Method;
         live.ExpiresAt = challenge.ExpiresAt;
@@ -44,7 +44,7 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
             Method = challenge.Method,
             ExpiresAt = challenge.ExpiresAt,
             Attempts = 0,
-            LastSentAt = challenge.Now,
+            LastSentAt = challenge.IssuedAt,
         });
     }
 
