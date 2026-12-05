@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
 
 public static class OptionsRegistration
@@ -13,6 +15,7 @@ public static class OptionsRegistration
         this IServiceCollection services,
         IConfiguration config)
     {
+        #region Registration
         services.AddOptions<CodeOptions>()
             .Bind(config.GetSection(CodeSection))
             .Validate(o => o.MaxAttempts > 0, $"{CodeSection}:MaxAttempts must be positive.")
@@ -57,6 +60,19 @@ public static class OptionsRegistration
             .Validate(o => o.WorkFactor is >= 4 and <= 31,
                 $"{SecuritySection}:WorkFactor must be between 4 and 31.")
             .ValidateOnStart();
+        #endregion
+
+        #region Authentication
+        services.AddOptions<JwtOptions>()
+            .Bind(config.GetSection(JwtOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
+
+        services.AddOptions<LoginOptions>()
+            .Bind(config.GetSection(LoginOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<LoginOptions>, LoginOptionsValidator>();
+        #endregion
 
         return services;
     }

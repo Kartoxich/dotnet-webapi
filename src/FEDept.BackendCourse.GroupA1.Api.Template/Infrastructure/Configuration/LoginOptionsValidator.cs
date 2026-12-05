@@ -1,0 +1,32 @@
+using Microsoft.Extensions.Options;
+
+namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+
+public sealed class LoginOptionsValidator(IOptions<CodeOptions> code, IOptions<JwtOptions> jwt)
+    : IValidateOptions<LoginOptions>
+{
+    private const string S = LoginOptions.SectionName;
+
+    public ValidateOptionsResult Validate(string? name, LoginOptions options)
+    {
+        var errors = new List<string>();
+
+        if (!SecretRules.IsValid(options.ChallengeHmacKey))
+            errors.Add($"{S}:{nameof(options.ChallengeHmacKey)} must be at least {SecretRules.MinBytes} bytes.");
+        if (!SecretRules.AllDistinct(
+                options.ChallengeHmacKey, jwt.Value.AccessSecret, jwt.Value.RefreshSecret, code.Value.Key))
+            errors.Add($"{S}:ChallengeHmacKey must differ from {JwtOptions.SectionName} secrets and Code:Key.");
+        if (options.EmailConfirmationMethod is not ("otp" or "magic_link"))
+            errors.Add($"{S}:{nameof(options.EmailConfirmationMethod)} must be one of: otp, magic_link.");
+        if (!IsValidOrigin(options.FrontendOrigin))
+            errors.Add($"{S}:{nameof(options.FrontendOrigin)} must be scheme://host[:port] with no path or trailing slash.");
+
+        return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+    }
+
+    // Must equal what a browser sends in the Origin header, or the exact-match CORS check never matches.
+    private static bool IsValidOrigin(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https"
+        && value == uri.GetLeftPart(UriPartial.Authority);
+}
