@@ -9,6 +9,9 @@ public static class SecretRules
     public static bool IsValid(string? secret) =>
         !string.IsNullOrWhiteSpace(secret) && Encoding.UTF8.GetByteCount(secret) >= MinBytes;
 
-    public static bool AllDistinct(params string?[] secrets) =>
-        secrets.Distinct(StringComparer.Ordinal).Count() == secrets.Length;
+    public static bool AllDistinct(params string?[] secrets)
+    {
+        var present = secrets.Where(s => !string.IsNullOrWhiteSpace(s)).ToArray();
+        return present.Distinct(StringComparer.Ordinal).Count() == present.Length;
+    }
 }
