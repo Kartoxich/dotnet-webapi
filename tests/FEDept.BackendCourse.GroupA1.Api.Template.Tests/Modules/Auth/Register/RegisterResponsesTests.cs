@@ -19,7 +19,7 @@ public class RegisterResponsesTests
     [Fact]
     public void From_PendingResult_Is202WithTheContractFields()
     {
-        var result = RegisterResponses.From(new RegisterResult.Pending(Guid.NewGuid(), "a@b.c", Ticket));
+        var result = RegisterResponses.From(new RegisterResult.Pending(Ticket));
 
         var accepted = Assert.IsType<Accepted<ConfirmationTicketResponse>>(result);
         Assert.Equal(StatusCodes.Status202Accepted, accepted.StatusCode);

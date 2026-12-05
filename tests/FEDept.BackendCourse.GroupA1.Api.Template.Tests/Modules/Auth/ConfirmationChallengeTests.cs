@@ -76,20 +76,20 @@ public class ConfirmationChallengeTests
         Assert.Equal(TimeSpan.FromMinutes(10), ttl);
         Assert.Equal(TimeSpan.FromSeconds(60), resendAfter);
         Assert.True(issuance.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(9));
-        Assert.True(issuance.Now <= DateTimeOffset.UtcNow);
+        Assert.True(issuance.IssuedAt <= DateTimeOffset.UtcNow);
     }
 
     [Theory]
     [InlineData("otp", ChallengeMethod.Otp)]
     [InlineData("magic_link", ChallengeMethod.MagicLink)]
-    public void FromConfig_MapsTheConfiguredName(string configured, ChallengeMethod expected)
+    public void FromColumn_MapsTheConfiguredName(string configured, ChallengeMethod expected)
     {
-        Assert.Equal(expected, ConfirmationChallenge.FromConfig(configured));
+        Assert.Equal(expected, ChallengeMethodExtensions.FromColumn(configured));
     }
 
     [Fact]
-    public void FromConfig_UnknownName_Throws()
+    public void FromColumn_UnknownName_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => ConfirmationChallenge.FromConfig("sms"));
+        Assert.Throws<InvalidOperationException>(() => ChallengeMethodExtensions.FromColumn("sms"));
     }
 }

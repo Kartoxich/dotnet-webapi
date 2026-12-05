@@ -82,7 +82,7 @@ public class ConfirmationTicketResponsesTests
     public void RegisterAndResend_SendTheSameBodyType()
     {
         IResult fromRegister = RegisterResponses.From(
-            new RegisterResult.Pending(Guid.NewGuid(), "a@b.c", Ticket));
+            new RegisterResult.Pending(Ticket));
         IResult fromResend = ResendResponses.From(new ResendResult.Accepted(Ticket));
 
         var registerBody = Assert.IsType<Accepted<ConfirmationTicketResponse>>(fromRegister);

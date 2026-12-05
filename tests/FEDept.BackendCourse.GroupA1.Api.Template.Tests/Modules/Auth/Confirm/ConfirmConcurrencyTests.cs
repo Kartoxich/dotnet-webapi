@@ -93,7 +93,7 @@ public class ConfirmConcurrencyTests(WebApplicationFactory<Program> factory)
                 SecretHash = issuance.SecretHash,
                 Method = issuance.Method,
                 ExpiresAt = issuance.ExpiresAt,
-                LastSentAt = issuance.Now,
+                LastSentAt = issuance.IssuedAt,
             });
 
             await db.SaveChangesAsync();
