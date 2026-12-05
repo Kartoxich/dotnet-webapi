@@ -1,6 +1,7 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -11,6 +12,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<RegistrationChallenge> RegistrationChallenges => Set<RegistrationChallenge>();
+    public DbSet<LoginChallenge> LoginChallenges => Set<LoginChallenge>();
 
     public async Task<T> InTransactionAsync<T>(
         Func<CancellationToken, Task<T>> work,
@@ -70,6 +72,50 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasFilter("consumed_at IS NULL");
             e.ToTable("registration_challenges", rc => rc.HasCheckConstraint(
                 "ck_challenges_method", "method IN ('otp', 'magic_link')"));
+        });
+
+        b.Entity<LoginChallenge>(e =>
+        {
+            e.Property(lc => lc.Id).HasColumnName("id").HasDefaultValueSql("gen_random_uuid()");
+            e.Property(lc => lc.UserId).HasColumnName("user_id");
+            e.Property(lc => lc.SecretHash).HasColumnName("secret_hash");
+            e.Property(lc => lc.Method)
+                .HasConversion(
+                    method => method.ToColumn(),
+                    s => ChallengeMethodExtensions.FromColumn(s))
+                .HasColumnName("method").HasDefaultValueSql($"'{ChallengeMethod.Otp.ToColumn()}'");
+            e.Property(lc => lc.Attempts).HasColumnName("attempts").HasDefaultValue(0);
+            e.Property(lc => lc.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
+            e.Property(lc => lc.LastSentAt).HasColumnName("last_sent_at").HasDefaultValueSql("now()");
+            e.Property(lc => lc.ConsumedAt).HasColumnName("consumed_at");
+            e.Property(lc => lc.ConsumedReason)
+                .HasConversion(
+                    reason => reason!.Value.ToColumn(),
+                    s => LoginChallengeConsumedReasonExtensions.FromColumn(s))
+                .HasColumnName("consumed_reason");
+            e.Property(lc => lc.Version)
+                .HasColumnName("xmin")
+                .HasColumnType("xid")
+                .ValueGeneratedOnAddOrUpdate()
+                .IsConcurrencyToken();
+
+            e.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(lc => lc.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(lc => lc.UserId)
+                .IsUnique()
+                .HasFilter("consumed_at IS NULL")
+                .HasDatabaseName("ux_login_challenges_user_live");
+
+            e.ToTable("login_challenges", t =>
+            {
+                t.HasCheckConstraint("ck_login_challenges_method", "method IN ('otp', 'magic_link')");
+                t.HasCheckConstraint("ck_login_challenges_consumed_reason",
+                    "consumed_reason IN ('confirmed', 'replaced', 'attempts_exhausted', 'user_inactive')");
+                t.HasCheckConstraint("ck_login_challenges_consumed_pair",
+                    "(consumed_at IS NULL) = (consumed_reason IS NULL)");
+            });
         });
     }
 }

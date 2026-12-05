@@ -84,6 +84,79 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.LoginChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<string>("ConsumedReason")
+                        .HasColumnType("text")
+                        .HasColumnName("consumed_reason");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("LastSentAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sent_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasColumnName("method")
+                        .HasDefaultValueSql("'otp'");
+
+                    b.Property<byte[]>("SecretHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret_hash");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_login_challenges_user_live")
+                        .HasFilter("consumed_at IS NULL");
+
+                    b.ToTable("login_challenges", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_login_challenges_consumed_pair", "(consumed_at IS NULL) = (consumed_reason IS NULL)");
+
+                            t.HasCheckConstraint("ck_login_challenges_consumed_reason", "consumed_reason IN ('confirmed', 'replaced', 'attempts_exhausted', 'user_inactive')");
+
+                            t.HasCheckConstraint("ck_login_challenges_method", "method IN ('otp', 'magic_link')");
+                        });
+                });
+
             modelBuilder.Entity("FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -136,6 +209,15 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Migrations
                 });
 
             modelBuilder.Entity("FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm.RegistrationChallenge", b =>
+                {
+                    b.HasOne("FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.LoginChallenge", b =>
                 {
                     b.HasOne("FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register.User", null)
                         .WithMany()
