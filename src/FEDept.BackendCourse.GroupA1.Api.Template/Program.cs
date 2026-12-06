@@ -12,6 +12,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Jwt;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Health;
@@ -44,7 +45,9 @@ builder.Services.AddOpenApi()
     .AddKeyedScoped<IConfirmationStrategy, TokenConfirmation>("magic_link")
     .AddScoped<ConfirmHandler>()
     .AddScoped<ResendHandler>()
+    .AddSingleton(TimeProvider.System)
     .AddSingleton<IPasswordHasher, BCryptPasswordHasher>()
+    .AddSingleton<IJwtService, JwtService>()
     .AddSingleton<IConfirmationEmailTemplate, OtpEmailTemplate>()
     .AddSingleton<IConfirmationEmailTemplate, MagicLinkEmailTemplate>()
     .AddSingleton<IEmailSender, SmtpEmailSender>()
