@@ -9,4 +9,6 @@ public sealed class BCryptPasswordHasher(IOptions<SecurityOptions> options) : IP
     private readonly int _workFactor = options.Value.WorkFactor;
 
     public string Hash(string password) => BCrypt.Net.BCrypt.HashPassword(password, _workFactor);
+
+    public bool Verify(string password, string hash) => BCrypt.Net.BCrypt.Verify(password, hash);
 }

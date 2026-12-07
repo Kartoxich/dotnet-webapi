@@ -48,7 +48,15 @@ internal sealed class FakeUsers
 
 internal sealed class FakePasswordHasher : IPasswordHasher
 {
+    public int VerifyCalls { get; private set; }
+
     public string Hash(string password) => $"hashed:{password}";
+
+    public bool Verify(string password, string hash)
+    {
+        VerifyCalls++;
+        return hash == Hash(password);
+    }
 }
 
 internal sealed class FakeChallenges : IChallengeIssuer, IChallengeAttempts
