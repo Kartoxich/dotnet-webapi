@@ -1,0 +1,28 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Jwt;
+
+namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
+
+public static class AuthCookies
+{
+    public const string AccessName = "access_token";
+    public const string RefreshName = "refresh_token";
+
+    private const string AccessPath = "/";
+    private const string RefreshPath = "/auth/refresh";
+
+    public static void Append(HttpResponse response, string access, string refresh)
+    {
+        response.Cookies.Append(AccessName, access, Options(AccessPath, JwtService.AccessLifetime));
+        response.Cookies.Append(RefreshName, refresh, Options(RefreshPath, JwtService.RefreshLifetime));
+    }
+
+    private static CookieOptions Options(string path, TimeSpan maxAge) => new()
+    {
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.Strict,
+        IsEssential = true,
+        Path = path,
+        MaxAge = maxAge,
+    };
+}

@@ -12,4 +12,7 @@ public static class AuthErrorTypes
     public const string AttemptsExhausted = Prefix + "attempts-exhausted";
     public const string ConfirmRateLimit = Prefix + "confirm-rate-limit";
     public const string ResendRateLimit = Prefix + "resend-rate-limit";
+
+    public const string InvalidCredentials = Prefix + "invalid-credentials";
+    public const string ServiceUnavailable = Prefix + "service-unavailable";
 }

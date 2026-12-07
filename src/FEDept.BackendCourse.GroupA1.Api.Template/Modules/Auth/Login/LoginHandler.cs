@@ -35,13 +35,22 @@ public sealed class LoginHandler(
             return Unavailable(e);
         }
 
+        bool passwordValid;
+        try
+        {
+            passwordValid = hasher.Verify(password!, user?.PasswordHash ?? dummyHash.Value);
+        }
+        catch (Exception e)
+        {
+            return Unavailable(e);
+        }
+
         if (user is null)
         {
-            hasher.Verify(password!, dummyHash.Value);
             return Failed(UnknownUser, null);
         }
 
-        if (!hasher.Verify(password!, user.PasswordHash))
+        if (!passwordValid)
         {
             return Failed(BadPassword, user.Id);
         }

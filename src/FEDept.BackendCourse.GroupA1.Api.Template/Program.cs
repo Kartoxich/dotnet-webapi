@@ -63,6 +63,8 @@ builder.Logging.AddAppTelemetry();
 
 var app = builder.Build();
 
+app.Services.GetRequiredService<DummyPasswordHash>();
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
