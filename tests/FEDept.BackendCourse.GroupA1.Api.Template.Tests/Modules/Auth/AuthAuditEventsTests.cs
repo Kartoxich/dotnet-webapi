@@ -1,6 +1,7 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 using Xunit;
@@ -10,7 +11,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
 public class AuthAuditEventsTests
 {
     private static readonly Type[] HandlerTypes =
-        [typeof(RegisterHandler), typeof(ConfirmHandler), typeof(ResendHandler), typeof(ChallengeDelivery)];
+        [typeof(RegisterHandler), typeof(ConfirmHandler), typeof(ResendHandler), typeof(LoginHandler), typeof(ChallengeDelivery)];
 
     private static string[] Values() =>
         typeof(AuthAuditEvents)

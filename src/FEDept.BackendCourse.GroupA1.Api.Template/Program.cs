@@ -13,6 +13,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Jwt;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Health;
@@ -38,17 +39,19 @@ builder.Services.AddOpenApi()
     .AddScoped<IChallengeIssuer>(sp => sp.GetRequiredService<ChallengeRepository>())
     .AddScoped<IChallengeAttempts>(sp => sp.GetRequiredService<ChallengeRepository>())
     .AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>())
-    .AddScoped<RegisterHandler>()
     .AddScoped<IChallengeDelivery, ChallengeDelivery>()
     .AddScoped<IPendingRegistration, PendingRegistration>()
     .AddScoped<IAttemptConfirmation, AttemptConfirmation>()
     .AddKeyedScoped<IConfirmationStrategy, CodeConfirmation>("otp")
     .AddKeyedScoped<IConfirmationStrategy, TokenConfirmation>("magic_link")
+    .AddScoped<RegisterHandler>()
     .AddScoped<ConfirmHandler>()
     .AddScoped<ResendHandler>()
+    .AddScoped<LoginHandler>()
     .AddSingleton(TimeProvider.System)
     .AddSingleton<IPasswordHasher, BCryptPasswordHasher>()
     .AddSingleton<IJwtService, JwtService>()
+    .AddSingleton<DummyPasswordHash>()
     .AddSingleton<IConfirmationEmailTemplate, OtpEmailTemplate>()
     .AddSingleton<IConfirmationEmailTemplate, MagicLinkEmailTemplate>()
     .AddSingleton<IEmailSender, SmtpEmailSender>()

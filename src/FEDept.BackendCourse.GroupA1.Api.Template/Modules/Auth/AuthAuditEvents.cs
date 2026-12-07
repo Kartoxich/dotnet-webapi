@@ -18,4 +18,9 @@ public static class AuthAuditEvents
     public const string ResendSucceeded = "auth.resend.succeeded";
     public const string ResendThrottled = "auth.resend.throttled";
     public const string ResendRejected = "auth.resend.rejected";
+
+    public const string LoginSucceeded = "auth.login.succeeded";
+    public const string LoginRejected = "auth.login.rejected";
+    public const string LoginFailed = "auth.login.failed";
+    public const string LoginUnavailable = "auth.login.unavailable";
 }
