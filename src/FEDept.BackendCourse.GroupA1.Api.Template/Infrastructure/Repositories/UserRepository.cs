@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 
 public sealed class UserRepository(AppDbContext db)
-    : IUserRegistrationRepository, IUserActivationRepository, IUserLookupRepository
+    : IUserRegistrationRepository, IUserActivationRepository, IUserLookupRepository, IUserCredentialsRepository
 {
     public Task<Guid> AddAsync(User user, CancellationToken ct)
     {
@@ -54,5 +54,15 @@ public sealed class UserRepository(AppDbContext db)
             .FirstOrDefaultAsync(ct);
 
         return id == Guid.Empty ? null : id;
+    }
+
+    public async Task<LoginUser?> FindByEmailAsync(string email, CancellationToken ct)
+    {
+        LoginUser? loginUser = await db.Users.AsNoTracking()
+            .Where(u => u.Email == email)
+            .Select(u => new LoginUser(u.Id, u.PasswordHash, u.Status))
+            .FirstOrDefaultAsync(ct);
+
+        return loginUser;
     }
 }
