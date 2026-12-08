@@ -1,4 +1,5 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Jwt;
 using Microsoft.AspNetCore.Http;
 using Xunit;
@@ -10,7 +11,7 @@ public class AuthCookiesTests
     private static string[] SetCookies()
     {
         var context = new DefaultHttpContext();
-        AuthCookies.Append(context.Response, "access-value", "refresh-value");
+        AuthCookies.Append(context.Response, new TokenPair("access-value", "refresh-value"));
         return context.Response.Headers.SetCookie.ToArray()!;
     }
 

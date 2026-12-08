@@ -1,3 +1,4 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -16,7 +17,7 @@ public class LoginResponsesTests
     [Fact]
     public void Success_Is204WithBothCookies()
     {
-        var (result, response) = Map(new LoginResult.Success("a", "r"));
+        var (result, response) = Map(new LoginResult.Success(new TokenPair("a", "r")));
 
         Assert.IsType<NoContent>(result);
         Assert.Equal(2, response.Headers.SetCookie.Count);

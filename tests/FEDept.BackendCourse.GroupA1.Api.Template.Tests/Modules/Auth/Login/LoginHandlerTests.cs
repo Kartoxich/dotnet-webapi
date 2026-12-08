@@ -33,8 +33,8 @@ public class LoginHandlerTests
         new(_userId, _hasher.Hash(password), status);
 
     private LoginHandler Create(
-        FakeCredentials users, IPasswordHasher? hasher = null, IJwtService? jwt = null) =>
-        new(users, hasher ?? _hasher, jwt ?? _jwt, new DummyPasswordHash(_hasher), _logger);
+        FakeCredentials users, IPasswordHasher? hasher = null, ITokenPairIssuer? tokens = null) =>
+        new(users, hasher ?? _hasher, tokens ?? new TokenPairIssuer(_jwt), new DummyPasswordHash(_hasher), _logger);
 
     [Fact]
     public async Task ActiveUserWithRightPassword_ReturnsBothTokensForThatUser()
@@ -43,8 +43,8 @@ public class LoginHandlerTests
             .LoginAsync(Email, Password, CancellationToken.None);
 
         var success = Assert.IsType<LoginResult.Success>(result);
-        Assert.Equal(_userId, _jwt.ValidateAccess(success.Access).UserId);
-        Assert.Equal(_userId, _jwt.ValidateRefresh(success.Refresh).UserId);
+        Assert.Equal(_userId, _jwt.ValidateAccess(success.Tokens.Access).UserId);
+        Assert.Equal(_userId, _jwt.ValidateRefresh(success.Tokens.Refresh).UserId);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class LoginHandlerTests
     [Fact]
     public async Task SigningThrows_ReturnsUnavailableWithNoTokens()
     {
-        var result = await Create(new FakeCredentials(UserWith()), jwt: new ThrowingJwt())
+        var result = await Create(new FakeCredentials(UserWith()), tokens: new ThrowingIssuer())
             .LoginAsync(Email, Password, CancellationToken.None);
 
         Assert.IsType<LoginResult.Unavailable>(result);
@@ -173,8 +173,8 @@ public class LoginHandlerTests
         Assert.DoesNotContain(Password, logs);
         Assert.DoesNotContain("wrong password", logs);
         Assert.DoesNotContain(_hasher.Hash(Password), logs);
-        Assert.DoesNotContain(tokens.Access, logs);
-        Assert.DoesNotContain(tokens.Refresh, logs);
+        Assert.DoesNotContain(tokens.Tokens.Access, logs);
+        Assert.DoesNotContain(tokens.Tokens.Refresh, logs);
     }
 
     private sealed class FakeCredentials(LoginUser? user) : IUserCredentialsRepository
@@ -197,12 +197,9 @@ public class LoginHandlerTests
         public bool Verify(string password, string hash) => throw new InvalidOperationException("hasher");
     }
 
-    private sealed class ThrowingJwt : IJwtService
+    private sealed class ThrowingIssuer : ITokenPairIssuer
     {
-        public string IssueAccess(Guid userId) => throw new InvalidOperationException("signing");
-        public string IssueRefresh(Guid userId) => throw new InvalidOperationException("signing");
-        public JwtCheckResult ValidateAccess(string? token) => throw new NotSupportedException();
-        public JwtCheckResult ValidateRefresh(string? token) => throw new NotSupportedException();
+        public TokenPair Issue(Guid userId) => throw new InvalidOperationException("signing");
     }
 
     private sealed class CapturingLogger : ILogger<LoginHandler>

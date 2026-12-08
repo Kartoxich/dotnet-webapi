@@ -24,7 +24,7 @@ public static class LoginResponses
 
     private static IResult SignedIn(LoginResult.Success success, HttpResponse response)
     {
-        AuthCookies.Append(response, success.Access, success.Refresh);
+        AuthCookies.Append(response, success.Tokens);
         return Results.NoContent();
     }
 }

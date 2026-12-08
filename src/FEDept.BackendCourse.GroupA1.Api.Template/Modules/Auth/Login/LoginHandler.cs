@@ -6,7 +6,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 public sealed class LoginHandler(
     IUserCredentialsRepository users,
     IPasswordHasher hasher,
-    IJwtService jwt,
+    ITokenPairIssuer tokens,
     DummyPasswordHash dummyHash,
     ILogger<LoginHandler> logger)
 {
@@ -67,7 +67,7 @@ public sealed class LoginHandler(
     {
         try
         {
-            var result = new LoginResult.Success(jwt.IssueAccess(userId), jwt.IssueRefresh(userId));
+            var result = new LoginResult.Success(tokens.Issue(userId));
             logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.LoginSucceeded, userId);
             return result;
         }
