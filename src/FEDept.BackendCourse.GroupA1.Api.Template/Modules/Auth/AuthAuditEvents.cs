@@ -23,4 +23,8 @@ public static class AuthAuditEvents
     public const string LoginRejected = "auth.login.rejected";
     public const string LoginFailed = "auth.login.failed";
     public const string LoginUnavailable = "auth.login.unavailable";
+
+    public const string RefreshSucceeded = "auth.refresh.succeeded";
+    public const string RefreshRejected = "auth.refresh.rejected";
+    public const string RefreshUnavailable = "auth.refresh.unavailable";
 }

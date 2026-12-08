@@ -16,5 +16,6 @@ public static class AuthErrorTypes
     public const string LoginRateLimit = Prefix + "login-rate-limit";
 
     public const string InvalidCredentials = Prefix + "invalid-credentials";
+    public const string InvalidSession = Prefix + "invalid-session";
     public const string ServiceUnavailable = Prefix + "service-unavailable";
 }

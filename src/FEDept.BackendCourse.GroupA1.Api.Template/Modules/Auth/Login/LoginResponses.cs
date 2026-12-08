@@ -16,10 +16,7 @@ public static class LoginResponses
             "Invalid email or password",
             StatusCodes.Status401Unauthorized),
 
-        LoginResult.Unavailable => AuthProblem.Response(
-            AuthErrorTypes.ServiceUnavailable,
-            "Service temporarily unavailable",
-            StatusCodes.Status503ServiceUnavailable),
+        LoginResult.Unavailable => AuthProblems.ServiceUnavailable(),
     };
 
     private static IResult SignedIn(LoginResult.Success success, HttpResponse response)
