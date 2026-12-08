@@ -16,6 +16,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Jwt;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Session;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Health;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,6 +37,7 @@ builder.Services.AddOpenApi()
     .AddScoped<IUserLookupRepository>(sp => sp.GetRequiredService<UserRepository>())
     .AddScoped<IUserCredentialsRepository>(sp => sp.GetRequiredService<UserRepository>())
     .AddScoped<IUserStatusRepository>(sp => sp.GetRequiredService<UserRepository>())
+    .AddScoped<SessionVerifier>()
     .AddScoped<ChallengeRepository>()
     .AddScoped<IChallengeIssuer>(sp => sp.GetRequiredService<ChallengeRepository>())
     .AddScoped<IChallengeAttempts>(sp => sp.GetRequiredService<ChallengeRepository>())
