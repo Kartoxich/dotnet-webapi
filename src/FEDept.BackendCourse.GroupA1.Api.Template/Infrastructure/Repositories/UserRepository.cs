@@ -7,7 +7,11 @@ using Microsoft.EntityFrameworkCore;
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 
 public sealed class UserRepository(AppDbContext db)
-    : IUserRegistrationRepository, IUserActivationRepository, IUserLookupRepository, IUserCredentialsRepository
+    : IUserRegistrationRepository,
+        IUserActivationRepository,
+        IUserLookupRepository,
+        IUserCredentialsRepository,
+        IUserStatusRepository
 {
     public Task<Guid> AddAsync(User user, CancellationToken ct)
     {
@@ -65,4 +69,10 @@ public sealed class UserRepository(AppDbContext db)
 
         return loginUser;
     }
+
+    public async Task<UserStatus?> FindStatusByIdAsync(Guid userId, CancellationToken ct) =>
+        await db.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => (UserStatus?)u.Status)
+            .FirstOrDefaultAsync(ct);
 }
