@@ -61,6 +61,25 @@ public static class AuthEndpointDocumentation
             .Produces<ProblemDocument>(StatusCodes.Status503ServiceUnavailable)
             .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema);
 
+    public static RouteHandlerBuilder WithLoginDocumentation(
+        this RouteHandlerBuilder builder) =>
+        builder
+            .WithTags(AuthTag)
+            .WithName("Login")
+            .WithSummary("Log in with email and password")
+            .WithDescription(
+                "On success answers 204 with no body and sets two cookies: access_token " +
+                "(Path=/, 15 minutes) and refresh_token (Path=/auth/refresh, 30 days), both " +
+                "HttpOnly, Secure and SameSite=Strict. An unknown email, a wrong password and " +
+                "an account that is not active all get the same 401, so the answer never " +
+                "reveals whether the account exists.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ProblemDocument>(StatusCodes.Status400BadRequest)
+            .Produces<ProblemDocument>(StatusCodes.Status401Unauthorized)
+            .Produces<ProblemDocument>(StatusCodes.Status429TooManyRequests)
+            .Produces<ProblemDocument>(StatusCodes.Status503ServiceUnavailable)
+            .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema);
+
     private static RouteHandlerBuilder WithProblemSchema(
         this RouteHandlerBuilder builder,
         int statusCode,

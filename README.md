@@ -157,6 +157,7 @@ that differ locally.
 | `Code:Key` | HMAC key for the stored code and token hash. Never commit a real one |
 | `Resend:CooldownSeconds` | Minimum gap between two sends |
 | `Resend:PerMinute` | Resend requests allowed per IP per minute |
+| `Login:PerMinute` | Login requests allowed per IP per minute. Required, must be greater than zero |
 | `Security:WorkFactor` | BCrypt cost |
 | `Email:ConfirmationLinkBaseUrl` | Page the confirmation link points at. The page must `POST` the token |
 | `Smtp:Host` / `Port` / `From` / `Security` | SMTP endpoint; defaults match Mailpit |

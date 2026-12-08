@@ -20,11 +20,12 @@ public sealed class LoginOptionsValidator(IOptions<CodeOptions> code, IOptions<J
             errors.Add($"{S}:{nameof(options.EmailConfirmationMethod)} must be one of: otp, magic_link.");
         if (!IsValidOrigin(options.FrontendOrigin))
             errors.Add($"{S}:{nameof(options.FrontendOrigin)} must be scheme://host[:port] with no path or trailing slash.");
+        if (options.PerMinute <= 0)
+            errors.Add($"{S}:{nameof(options.PerMinute)} must be greater than zero.");
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }
 
-    // Must equal what a browser sends in the Origin header, or the exact-match CORS check never matches.
     private static bool IsValidOrigin(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri)
         && uri.Scheme is "http" or "https"

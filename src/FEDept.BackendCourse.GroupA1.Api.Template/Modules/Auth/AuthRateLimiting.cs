@@ -11,6 +11,7 @@ public static class AuthRateLimiting
     public const string RegisterPolicyName = "register";
     public const string ConfirmPolicyName = "confirm";
     public const string ResendPolicyName = "resend";
+    public const string LoginPolicyName = "login";
 
     public static IServiceCollection AddAuthRateLimiting(this IServiceCollection services)
     {
@@ -28,6 +29,9 @@ public static class AuthRateLimiting
             options.AddPolicy(ResendPolicyName, http =>
                 PerIp(http, http.RequestServices.GetRequiredService<IOptions<ResendOptions>>().Value.PerMinute));
 
+            options.AddPolicy(LoginPolicyName, http =>
+                PerIp(http, http.RequestServices.GetRequiredService<IOptions<LoginOptions>>().Value.PerMinute));
+
             options.OnRejected = async (context, ct) =>
             {
                 var (type, title) = context.HttpContext.Request.Path.Value switch
@@ -36,6 +40,8 @@ public static class AuthRateLimiting
                         (AuthErrorTypes.ConfirmRateLimit, "Too many confirmation attempts"),
                     string p when p.StartsWith("/auth/register/resend") =>
                         (AuthErrorTypes.ResendRateLimit, "Too many resend attempts"),
+                    string p when p.StartsWith("/auth/login") =>
+                        (AuthErrorTypes.LoginRateLimit, "Too many login attempts"),
                     _ => (AuthErrorTypes.RegisterRateLimit, "Too many registration attempts")
                 };
 

@@ -24,10 +24,11 @@ public class AuthOptionsValidatorTests
     };
 
     private static LoginOptions Login(
-        string hmac = Hmac, string method = "otp", string origin = "http://localhost:3000") => new()
+        string hmac = Hmac, string method = "otp", string origin = "http://localhost:3000",
+        int perMinute = 30) => new()
     {
         ChallengeHmacKey = hmac, EmailConfirmationEnabled = true,
-        EmailConfirmationMethod = method, FrontendOrigin = origin,
+        EmailConfirmationMethod = method, FrontendOrigin = origin, PerMinute = perMinute,
     };
 
     private static ValidateOptionsResult ValidateJwt(JwtOptions o) =>
@@ -82,6 +83,12 @@ public class AuthOptionsValidatorTests
 
     [Fact]
     public void Login_Valid_Succeeds() => Assert.True(ValidateLogin(Login()).Succeeded);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Login_NonPositivePerMinute_Fails(int perMinute) =>
+        Assert.True(ValidateLogin(Login(perMinute: perMinute)).Failed);
 
     [Theory]
     [InlineData("otp")]

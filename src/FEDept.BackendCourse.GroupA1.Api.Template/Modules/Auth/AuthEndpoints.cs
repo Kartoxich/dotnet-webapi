@@ -1,4 +1,5 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 
@@ -24,5 +25,11 @@ public static class AuthEndpoints
                 ResendResponses.From(await handler.ResendAsync(request.Email, ct)))
             .RequireRateLimiting(AuthRateLimiting.ResendPolicyName)
             .WithResendDocumentation();
+
+        app.MapPost("/auth/login", async (
+                LoginRequest request, LoginHandler handler, HttpContext http, CancellationToken ct) =>
+                LoginResponses.From(await handler.LoginAsync(request.Email, request.Password, ct), http.Response))
+            .RequireRateLimiting(AuthRateLimiting.LoginPolicyName)
+            .WithLoginDocumentation();
     }
 }

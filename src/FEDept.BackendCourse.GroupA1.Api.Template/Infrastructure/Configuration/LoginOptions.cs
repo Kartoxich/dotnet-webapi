@@ -6,8 +6,7 @@ public sealed class LoginOptions
 
     public required string ChallengeHmacKey { get; init; }
     public required bool EmailConfirmationEnabled { get; init; }
-
     public required string EmailConfirmationMethod { get; init; }
-
     public required string FrontendOrigin { get; init; }
+    public required int PerMinute { get; init; }
 }
