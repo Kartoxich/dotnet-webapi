@@ -14,11 +14,11 @@ public static class EmailNormalizer
         }
 
         var cleanEmail = email.Trim().ToLowerInvariant();
-        var parts = cleanEmail.Split('@', StringSplitOptions.RemoveEmptyEntries);
+        var parts = cleanEmail.Split('@');
 
         if (parts.Length != 2)
         {
-            return cleanEmail.ToLowerInvariant();
+            return cleanEmail;
         }
 
         var localPart = parts[0];

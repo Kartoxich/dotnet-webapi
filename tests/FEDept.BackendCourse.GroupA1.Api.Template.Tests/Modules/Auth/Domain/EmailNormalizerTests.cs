@@ -30,4 +30,12 @@ public class EmailNormalizerTests
 
         Assert.Equal("user+tag@x.com", normalizedEmail);
     }
+
+    [Theory]
+    [InlineData("test@@@example.com")]
+    [InlineData("test@@example.com")]
+    [InlineData("@test@example.com")]
+    [InlineData("test@example.com@")]
+    public void Normalize_ExtraAtSigns_AreKeptSoValidationRejectsThem(string email)
+        => Assert.Equal(email, EmailNormalizer.Normalize(email));
 }

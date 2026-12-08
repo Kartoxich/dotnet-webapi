@@ -103,6 +103,7 @@ public class LoginHandlerTests
     [Theory]
     [InlineData(null, Password)]
     [InlineData("not-an-email", Password)]
+    [InlineData("user@@@example.com", Password)]
     [InlineData(Email, null)]
     [InlineData(Email, "")]
     public async Task InvalidBody_ReturnsInvalidRequestWithoutTouchingTheDatabaseOrTheHasher(
