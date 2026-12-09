@@ -60,12 +60,28 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     }
 
     [Fact]
+    public async Task Refresh_DocumentsCookieSuccessNeutral401ThrottleAndOutage()
+    {
+        JsonElement operation = Path(await DocumentAsync(), "/auth/refresh");
+
+        Assert.Equal(["204", "401", "429", "503"], Statuses(operation));
+    }
+
+    [Fact]
+    public async Task Logout_DocumentsOnlyNoContent()
+    {
+        JsonElement operation = Path(await DocumentAsync(), "/auth/logout");
+
+        Assert.Equal(["204"], Statuses(operation));
+    }
+
+    [Fact]
     public async Task EveryOperationIsNamedAndTaggedForGrouping()
     {
         JsonElement document = await DocumentAsync();
 
         foreach (var path in new[]
-                 { "/auth/register", "/auth/register/confirm", "/auth/register/resend", "/auth/login" })
+                 { "/auth/register", "/auth/register/confirm", "/auth/register/resend", "/auth/login", "/auth/refresh", "/auth/logout" })
         {
             JsonElement operation = Path(document, path);
 

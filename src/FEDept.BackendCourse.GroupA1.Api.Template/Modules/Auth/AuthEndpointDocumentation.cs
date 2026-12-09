@@ -80,6 +80,33 @@ public static class AuthEndpointDocumentation
             .Produces<ProblemDocument>(StatusCodes.Status503ServiceUnavailable)
             .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema);
 
+    public static RouteHandlerBuilder WithRefreshDocumentation(
+        this RouteHandlerBuilder builder) =>
+        builder
+            .WithTags(AuthTag)
+            .WithName("Refresh")
+            .WithSummary("Get a new token pair from the refresh cookie")
+            .WithDescription(
+                "Reads only the refresh_token cookie, never a header or a body. On success " +
+                "answers 204 and sets a fresh access_token and refresh_token. A missing, " +
+                "invalid, expired or wrong-kind token, or a user that is gone or not active, " +
+                "all get the same 401. The old refresh token is not revoked.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ProblemDocument>(StatusCodes.Status401Unauthorized)
+            .Produces<ProblemDocument>(StatusCodes.Status429TooManyRequests)
+            .Produces<ProblemDocument>(StatusCodes.Status503ServiceUnavailable);
+
+    public static RouteHandlerBuilder WithLogoutDocumentation(
+        this RouteHandlerBuilder builder) =>
+        builder
+            .WithTags(AuthTag)
+            .WithName("Logout")
+            .WithSummary("Log out by clearing both auth cookies")
+            .WithDescription(
+                "Always answers 204 and clears access_token and refresh_token, even when " +
+                "they are missing or invalid. Tokens already issued stay valid until they expire.")
+            .Produces(StatusCodes.Status204NoContent);
+
     private static RouteHandlerBuilder WithProblemSchema(
         this RouteHandlerBuilder builder,
         int statusCode,

@@ -1,5 +1,7 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Logout;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Refresh;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 
@@ -31,5 +33,18 @@ public static class AuthEndpoints
                 LoginResponses.From(await handler.LoginAsync(request.Email, request.Password, ct), http.Response))
             .RequireRateLimiting(AuthRateLimiting.LoginPolicyName)
             .WithLoginDocumentation();
+
+        app.MapPost("/auth/refresh", async (RefreshHandler handler, HttpContext http, CancellationToken ct) =>
+                RefreshResponses.From(
+                    await handler.RefreshAsync(http.Request.Cookies[AuthCookies.RefreshName], ct), http.Response))
+            .RequireRateLimiting(AuthRateLimiting.RefreshPolicyName)
+            .WithRefreshDocumentation();
+
+        app.MapPost("/auth/logout", (LogoutHandler handler, HttpContext http) =>
+            {
+                handler.Logout();
+                return LogoutResponses.From(http.Response);
+            })
+            .WithLogoutDocumentation();
     }
 }

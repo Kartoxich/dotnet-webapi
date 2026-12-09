@@ -14,6 +14,8 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Jwt;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Logout;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Refresh;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Session;
@@ -51,6 +53,8 @@ builder.Services.AddOpenApi()
     .AddScoped<ConfirmHandler>()
     .AddScoped<ResendHandler>()
     .AddScoped<LoginHandler>()
+    .AddScoped<RefreshHandler>()
+    .AddSingleton<LogoutHandler>()
     .AddSingleton(TimeProvider.System)
     .AddSingleton<IPasswordHasher, BCryptPasswordHasher>()
     .AddSingleton<IJwtService, JwtService>()
