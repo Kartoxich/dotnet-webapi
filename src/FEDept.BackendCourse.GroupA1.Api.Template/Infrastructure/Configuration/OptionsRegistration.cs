@@ -72,6 +72,11 @@ public static class OptionsRegistration
             .Bind(config.GetSection(LoginOptions.SectionName))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<LoginOptions>, LoginOptionsValidator>();
+
+        services.AddOptions<RefreshOptions>()
+            .Bind(config.GetSection(RefreshOptions.SectionName))
+            .Validate(o => o.PerMinute > 0, $"{RefreshOptions.SectionName}:PerMinute must be positive.")
+            .ValidateOnStart();
         #endregion
 
         return services;
