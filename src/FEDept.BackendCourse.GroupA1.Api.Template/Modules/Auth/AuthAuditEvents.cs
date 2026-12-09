@@ -27,4 +27,6 @@ public static class AuthAuditEvents
     public const string RefreshSucceeded = "auth.refresh.succeeded";
     public const string RefreshRejected = "auth.refresh.rejected";
     public const string RefreshUnavailable = "auth.refresh.unavailable";
+
+    public const string Logout = "auth.logout";
 }

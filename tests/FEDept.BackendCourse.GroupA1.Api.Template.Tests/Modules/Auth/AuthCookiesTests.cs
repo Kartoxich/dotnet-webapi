@@ -49,4 +49,47 @@ public class AuthCookiesTests
         Assert.Contains("path=/auth/refresh", refresh, StringComparison.OrdinalIgnoreCase);
         Assert.Contains($"max-age={(int)JwtService.RefreshLifetime.TotalSeconds}", refresh, StringComparison.OrdinalIgnoreCase);
     }
+
+    private static string[] Cleared()
+    {
+        var context = new DefaultHttpContext();
+        AuthCookies.Clear(context.Response);
+        return context.Response.Headers.SetCookie.ToArray()!;
+    }
+
+    [Fact]
+    public void Clear_ExpiresBothCookiesInThePast()
+    {
+        var cookies = Cleared();
+
+        Assert.Equal(2, cookies.Length);
+        foreach (var cookie in cookies)
+        {
+            Assert.Contains("expires=Thu, 01 Jan 1970", cookie, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Contains(cookies, c => c.StartsWith("access_token=;"));
+        Assert.Contains(cookies, c => c.StartsWith("refresh_token=;"));
+    }
+
+    [Fact]
+    public void Clear_UsesTheSamePathsAsAppend()
+    {
+        var cookies = Cleared();
+
+        Assert.Contains("path=/;", cookies.Single(c => c.StartsWith("access_token=")) + ";", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/auth/refresh", cookies.Single(c => c.StartsWith("refresh_token=")), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Clear_HasTheSameSecurityAttributesAsAppendAndNoDomain()
+    {
+        foreach (var cookie in Cleared())
+        {
+            Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
+        }
+    }
 }

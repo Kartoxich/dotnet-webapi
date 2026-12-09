@@ -17,7 +17,13 @@ public static class AuthCookies
         response.Cookies.Append(RefreshName, tokens.Refresh, Options(RefreshPath, JwtService.RefreshLifetime));
     }
 
-    private static CookieOptions Options(string path, TimeSpan maxAge) => new()
+    public static void Clear(HttpResponse response)
+    {
+        response.Cookies.Delete(AccessName, Options(AccessPath));
+        response.Cookies.Delete(RefreshName, Options(RefreshPath));
+    }
+
+    private static CookieOptions Options(string path, TimeSpan? maxAge = null) => new()
     {
         HttpOnly = true,
         Secure = true,
