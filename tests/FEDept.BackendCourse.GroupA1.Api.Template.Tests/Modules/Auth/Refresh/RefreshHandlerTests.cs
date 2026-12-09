@@ -16,15 +16,7 @@ public class RefreshHandlerTests
     private readonly Guid _userId = Guid.NewGuid();
     private readonly CapturingLogger _logger = new();
 
-    private readonly JwtService _jwt = new(
-        Options.Create(new JwtOptions
-        {
-            AccessSecret = "access-secret-access-secret-access-1234",
-            RefreshSecret = "refresh-secret-refresh-secret-refresh-1234",
-            Issuer = "test-issuer",
-            Audience = "test-audience",
-        }),
-        new FakeTimeProvider(DateTimeOffset.UtcNow));
+    private readonly JwtService _jwt = TestJwt.Create(new FakeTimeProvider(DateTimeOffset.UtcNow));
 
     private RefreshHandler Create(FakeStatuses users, ITokenPairIssuer? issuer = null) =>
         new(new SessionVerifier(_jwt, users), issuer ?? new TokenPairIssuer(_jwt), _logger);
@@ -118,19 +110,6 @@ public class RefreshHandlerTests
     private sealed class ThrowingIssuer : ITokenPairIssuer
     {
         public TokenPair Issue(Guid userId) => throw new InvalidOperationException("signing");
-    }
-
-    private sealed class FakeStatuses : IUserStatusRepository
-    {
-        private readonly UserStatus? _status;
-        private readonly Exception? _failure;
-
-        public FakeStatuses(UserStatus? status) => _status = status;
-
-        public FakeStatuses(Exception failure) => _failure = failure;
-
-        public Task<UserStatus?> FindStatusByIdAsync(Guid userId, CancellationToken ct) =>
-            _failure is null ? Task.FromResult(_status) : Task.FromException<UserStatus?>(_failure);
     }
 
     private sealed class CapturingLogger : ILogger<RefreshHandler>

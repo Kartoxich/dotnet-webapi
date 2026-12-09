@@ -15,15 +15,7 @@ public class SessionVerifierTests
     private readonly FakeClock _clock = new();
     private readonly JwtService _jwt;
 
-    public SessionVerifierTests() => _jwt = new JwtService(
-        Options.Create(new JwtOptions
-        {
-            AccessSecret = "access-secret-access-secret-access-1234",
-            RefreshSecret = "refresh-secret-refresh-secret-refresh-1234",
-            Issuer = "test-issuer",
-            Audience = "test-audience",
-        }),
-        _clock.Time);
+    public SessionVerifierTests() => _jwt = TestJwt.Create(_clock.Time);
 
     private SessionVerifier Create(FakeStatuses users) => new(_jwt, users);
 
@@ -151,25 +143,5 @@ public class SessionVerifierTests
     private sealed class FakeClock
     {
         public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
-    }
-
-    private sealed class FakeStatuses : IUserStatusRepository
-    {
-        private readonly UserStatus? _status;
-        private readonly Exception? _failure;
-
-        public FakeStatuses(UserStatus? status) => _status = status;
-
-        public FakeStatuses(Exception failure) => _failure = failure;
-
-        public int Calls { get; private set; }
-        public Guid? LastId { get; private set; }
-
-        public Task<UserStatus?> FindStatusByIdAsync(Guid userId, CancellationToken ct)
-        {
-            Calls++;
-            LastId = userId;
-            return _failure is null ? Task.FromResult(_status) : Task.FromException<UserStatus?>(_failure);
-        }
     }
 }

@@ -19,15 +19,7 @@ public class LoginHandlerTests
     private readonly FakePasswordHasher _hasher = new();
     private readonly CapturingLogger _logger = new();
 
-    private readonly JwtService _jwt = new(
-        Options.Create(new JwtOptions
-        {
-            AccessSecret = "access-secret-access-secret-access-1234",
-            RefreshSecret = "refresh-secret-refresh-secret-refresh-1234",
-            Issuer = "test-issuer",
-            Audience = "test-audience",
-        }),
-        new FakeTimeProvider(DateTimeOffset.UtcNow));
+    private readonly JwtService _jwt = TestJwt.Create(new FakeTimeProvider(DateTimeOffset.UtcNow));
 
     private LoginUser UserWith(UserStatus status = UserStatus.Active, string password = Password) =>
         new(_userId, _hasher.Hash(password), status);

@@ -29,4 +29,7 @@ public static class AuthAuditEvents
     public const string RefreshUnavailable = "auth.refresh.unavailable";
 
     public const string Logout = "auth.logout";
+
+    public const string AccessRejected = "auth.access.rejected";
+    public const string AccessUnavailable = "auth.access.unavailable";
 }
