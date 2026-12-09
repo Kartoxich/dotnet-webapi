@@ -14,13 +14,13 @@ public sealed class SmtpEmailSender(
     IEnumerable<IConfirmationEmailTemplate> templates) : IEmailSender
 {
     private readonly SmtpOptions _options = options.Value;
-    private readonly IReadOnlyDictionary<ChallengeMethod, IConfirmationEmailTemplate> _templates =
-        templates.ToDictionary(t => t.Method);
+    private readonly IReadOnlyDictionary<(ConfirmationPurpose, ChallengeMethod), IConfirmationEmailTemplate> _templates =
+        templates.ToDictionary(t => (t.Purpose, t.Method));
 
     public async Task SendConfirmationAsync(ConfirmationMessage message, CancellationToken ct)
     {
-        if (!_templates.TryGetValue(message.Method, out var template))
-            throw new ArgumentOutOfRangeException(nameof(message.Method), "No template for method");
+        if (!_templates.TryGetValue((message.Purpose, message.Method), out var template))
+            throw new ArgumentOutOfRangeException(nameof(message), "No template for purpose and method");
 
         var mail = new MimeMessage();
         mail.From.Add(MailboxAddress.Parse(_options.From));

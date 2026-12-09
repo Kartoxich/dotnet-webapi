@@ -1,4 +1,5 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using Microsoft.Extensions.Options;
 
@@ -8,6 +9,7 @@ public sealed class MagicLinkEmailTemplate(IOptions<EmailOptions> emailOptions) 
 {
     private readonly EmailOptions _emailOptions = emailOptions.Value;
 
+    public ConfirmationPurpose Purpose => ConfirmationPurpose.Registration;
     public ChallengeMethod Method => ChallengeMethod.MagicLink;
 
     public (string Subject, string Body) Render(string secret, TimeSpan ttl) => (

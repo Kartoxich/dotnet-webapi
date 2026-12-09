@@ -28,7 +28,8 @@ public class ResendHandlerTests
 
     private static ChallengeDelivery Delivery(
         FakeChallenges c, IEmailSender mail, string method = "otp") =>
-        new(c, mail, Options, ResendOpts, RegistrationOpts(method), NullLogger<ChallengeDelivery>.Instance);
+        new(c, TestMailer.Create(mail), Options, ResendOpts, RegistrationOpts(method), TimeProvider.System,
+            NullLogger<ChallengeDelivery>.Instance);
 
     private static ResendHandler Build(
         FakeUsers u, FakeChallenges c, IEmailSender? mail = null, FakeUnitOfWork? w = null,

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Session;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 
@@ -31,15 +32,17 @@ public sealed class RefreshHandler(
 
     private RefreshResult Issue(Guid userId)
     {
-        try
+        switch (issuer.Issue(userId))
         {
-            var result = new RefreshResult.Success(issuer.Issue(userId));
-            logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RefreshSucceeded, userId);
-            return result;
-        }
-        catch (Exception e)
-        {
-            return Unavailable(e);
+            case TokenIssueResult.Issued issued:
+                logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RefreshSucceeded, userId);
+                return new RefreshResult.Success(issued.Tokens);
+
+            case TokenIssueResult.Failed failed:
+                return Unavailable(failed.Error);
+
+            default:
+                throw new UnreachableException();
         }
     }
 

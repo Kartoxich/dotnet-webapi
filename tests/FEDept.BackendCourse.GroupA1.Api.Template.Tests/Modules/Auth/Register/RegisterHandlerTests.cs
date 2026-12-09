@@ -54,8 +54,8 @@ public class RegisterHandlerTests
         FakeUnitOfWork? w = null,
         bool requireConfirmation = true,
         string method = "otp") =>
-        new(new ChallengeDelivery(c ?? new FakeChallenges(), mail, Options, ResendOpts,
-                RegistrationOpts(requireConfirmation, method), NullLogger<ChallengeDelivery>.Instance),
+        new(new ChallengeDelivery(c ?? new FakeChallenges(), TestMailer.Create(mail), Options, ResendOpts,
+                RegistrationOpts(requireConfirmation, method), TimeProvider.System, NullLogger<ChallengeDelivery>.Instance),
             w ?? new FakeUnitOfWork());
 
     [Fact]

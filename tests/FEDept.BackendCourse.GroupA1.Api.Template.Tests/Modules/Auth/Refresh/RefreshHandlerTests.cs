@@ -81,7 +81,7 @@ public class RefreshHandlerTests
     [Fact]
     public async Task SigningFailure_IsUnavailable()
     {
-        var result = await Create(new FakeStatuses(UserStatus.Active), new ThrowingIssuer())
+        var result = await Create(new FakeStatuses(UserStatus.Active), new FailingTokenIssuer())
             .RefreshAsync(_jwt.IssueRefresh(_userId), CancellationToken.None);
 
         Assert.IsType<RefreshResult.Unavailable>(result);
@@ -105,11 +105,6 @@ public class RefreshHandlerTests
 
         Assert.DoesNotContain(token, _logger.Text);
         Assert.DoesNotContain(_userId.ToString(), _logger.Text);
-    }
-
-    private sealed class ThrowingIssuer : ITokenPairIssuer
-    {
-        public TokenPair Issue(Guid userId) => throw new InvalidOperationException("signing");
     }
 
     private sealed class CapturingLogger : ILogger<RefreshHandler>

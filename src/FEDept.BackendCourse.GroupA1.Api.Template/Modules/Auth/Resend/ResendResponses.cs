@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 
 public static class ResendResponses
@@ -16,5 +18,7 @@ public static class ResendResponses
 
         ResendResult.InvalidRequest invalid
             => TypedResults.ValidationProblem(invalid.Errors.ToDictionary()),
+
+        _ => throw new UnreachableException(),
     };
 }

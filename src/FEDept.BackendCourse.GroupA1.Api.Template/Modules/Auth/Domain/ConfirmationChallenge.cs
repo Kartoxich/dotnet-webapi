@@ -1,23 +1,21 @@
-using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
-using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 
 public static class ConfirmationChallenge
 {
-    public static (ChallengeIssuance Issuance, string Secret, TimeSpan Ttl, TimeSpan ResendAfter) New(
+    public static (ChallengeIssuance Issuance, string Secret) New(
         ChallengeMethod method,
-        CodeOptions code,
-        ResendOptions resend)
+        byte[] key,
+        TimeSpan ttl,
+        TimeProvider time)
     {
-        DateTimeOffset issuedAt = DateTimeOffset.UtcNow;
-        DateTimeOffset expiresAt = issuedAt.AddMinutes(code.TtlMinutes);
+        DateTimeOffset issuedAt = time.GetUtcNow();
 
         (string secret, byte[] hash) = method switch
         {
-            ChallengeMethod.Otp => ConfirmationCode.New(code.KeyBytes),
-            ChallengeMethod.MagicLink => IssueToken(code.KeyBytes),
+            ChallengeMethod.Otp => ConfirmationCode.New(key),
+            ChallengeMethod.MagicLink => IssueToken(key),
             _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unknown challenge method"),
         };
 
@@ -25,14 +23,10 @@ public static class ConfirmationChallenge
             Guid.CreateVersion7(),
             method,
             hash,
-            expiresAt,
+            issuedAt + ttl,
             issuedAt);
 
-        return (
-            issuance,
-            secret,
-            TimeSpan.FromMinutes(code.TtlMinutes),
-            TimeSpan.FromSeconds(resend.CooldownSeconds));
+        return (issuance, secret);
     }
 
     private static (string Secret, byte[] Hash) IssueToken(byte[] key)

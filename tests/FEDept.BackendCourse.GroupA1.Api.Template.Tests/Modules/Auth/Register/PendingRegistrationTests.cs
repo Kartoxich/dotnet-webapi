@@ -26,8 +26,8 @@ public class PendingRegistrationTests
             new RegistrationOptions { PerMinute = 5, RequireConfirmation = true, Method = method });
 
     private static ChallengeDelivery Delivery(IEmailSender mail, FakeChallenges challenges, string method = "otp") =>
-        new(challenges, mail, Options, ResendOpts,
-            RegistrationOpts(method), NullLogger<ChallengeDelivery>.Instance);
+        new(challenges, TestMailer.Create(mail), Options, ResendOpts,
+            RegistrationOpts(method), TimeProvider.System, NullLogger<ChallengeDelivery>.Instance);
 
     private static PendingRegistration Build(
         IEmailSender mail,

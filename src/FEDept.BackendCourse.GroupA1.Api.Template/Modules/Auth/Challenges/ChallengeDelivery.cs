@@ -8,10 +8,11 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 
 public sealed class ChallengeDelivery(
     IChallengeIssuer challenges,
-    IEmailSender emailSender,
+    IConfirmationMailer mailer,
     IOptions<CodeOptions> codeOptions,
     IOptions<ResendOptions> resendOptions,
     IOptions<RegistrationOptions> registrationOptions,
+    TimeProvider time,
     ILogger<ChallengeDelivery> logger) : IChallengeDelivery
 {
     private readonly CodeOptions _codeOptions = codeOptions.Value;
@@ -22,9 +23,11 @@ public sealed class ChallengeDelivery(
         Guid userId, string email, TimeSpan cooldown, CancellationToken ct)
     {
         ChallengeMethod method = ChallengeMethodExtensions.FromColumn(_registrationOptions.Method);
+        TimeSpan ttl = TimeSpan.FromMinutes(_codeOptions.TtlMinutes);
+        TimeSpan resendAfter = TimeSpan.FromSeconds(_resendOptions.CooldownSeconds);
 
-        (ChallengeIssuance issuance, string secret, TimeSpan ttl, TimeSpan resendAfter) =
-            ConfirmationChallenge.New(method, _codeOptions, _resendOptions);
+        (ChallengeIssuance issuance, string secret) =
+            ConfirmationChallenge.New(method, _codeOptions.KeyBytes, ttl, time);
 
         IssuedChallenge issued = await challenges.IssueAsync(userId, issuance, cooldown, ct);
 
@@ -38,25 +41,14 @@ public sealed class ChallengeDelivery(
 
         var message = new ConfirmationMessage(
             email,
+            ConfirmationPurpose.Registration,
             method,
             secret,
             ttl,
             new ConfirmationTicket(method, issued.AttemptId, issuance.ExpiresAt, ttl, resendAfter));
 
-        try
-        {
-            await emailSender.SendConfirmationAsync(message, ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogError(ex, "{Event}: {UserId}", AuthAuditEvents.ConfirmationMailFailed, userId);
-            return new ChallengeDeliveryResult.MailFailed();
-        }
-
-        logger.LogInformation(
-            "{Event}: {Method} to {UserId}",
-            AuthAuditEvents.ConfirmationSent, method.ToColumn(), userId);
-
-        return new ChallengeDeliveryResult.Sent(message.Ticket);
+        return await mailer.TrySendAsync(userId, message, ct)
+            ? new ChallengeDeliveryResult.Sent(message.Ticket)
+            : new ChallengeDeliveryResult.MailFailed();
     }
 }

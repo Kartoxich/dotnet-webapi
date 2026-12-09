@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
@@ -13,6 +14,16 @@ public static class AuthRateLimiting
     public const string ResendPolicyName = "resend";
     public const string LoginPolicyName = "login";
     public const string RefreshPolicyName = "refresh";
+
+    private static readonly IReadOnlyDictionary<string, (string Type, string Title)> Rejections =
+        new Dictionary<string, (string, string)>
+        {
+            [RegisterPolicyName] = (AuthErrorTypes.RegisterRateLimit, "Too many registration attempts"),
+            [ConfirmPolicyName] = (AuthErrorTypes.ConfirmRateLimit, "Too many confirmation attempts"),
+            [ResendPolicyName] = (AuthErrorTypes.ResendRateLimit, "Too many resend attempts"),
+            [LoginPolicyName] = (AuthErrorTypes.LoginRateLimit, "Too many login attempts"),
+            [RefreshPolicyName] = (AuthErrorTypes.RefreshRateLimit, "Too many refresh attempts"),
+        };
 
     public static IServiceCollection AddAuthRateLimiting(this IServiceCollection services)
     {
@@ -38,18 +49,12 @@ public static class AuthRateLimiting
 
             options.OnRejected = async (context, ct) =>
             {
-                var (type, title) = context.HttpContext.Request.Path.Value switch
-                {
-                    string p when p.StartsWith("/auth/register/confirm") =>
-                        (AuthErrorTypes.ConfirmRateLimit, "Too many confirmation attempts"),
-                    string p when p.StartsWith("/auth/register/resend") =>
-                        (AuthErrorTypes.ResendRateLimit, "Too many resend attempts"),
-                    string p when p.StartsWith("/auth/login") =>
-                        (AuthErrorTypes.LoginRateLimit, "Too many login attempts"),
-                    string p when p.StartsWith("/auth/refresh") =>
-                        (AuthErrorTypes.RefreshRateLimit, "Too many refresh attempts"),
-                    _ => (AuthErrorTypes.RegisterRateLimit, "Too many registration attempts")
-                };
+                string? policy = context.HttpContext.GetEndpoint()?.Metadata
+                    .GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+
+                var (type, title) = policy is not null && Rejections.TryGetValue(policy, out var known)
+                    ? known
+                    : Rejections[RegisterPolicyName];
 
                 var response = context.HttpContext.Response;
                 response.StatusCode = StatusCodes.Status429TooManyRequests;

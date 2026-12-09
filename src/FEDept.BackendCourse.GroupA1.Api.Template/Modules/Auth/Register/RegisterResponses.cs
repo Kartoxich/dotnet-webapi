@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 public sealed record RegisterResponse(
@@ -18,6 +20,8 @@ public static class RegisterResponses
 
         RegisterResult.InvalidRequest invalid
             => TypedResults.ValidationProblem(invalid.Errors.ToDictionary()),
+
+        _ => throw new UnreachableException(),
     };
 
     private static IResult Created(Guid id, string email) => Results.Created(

@@ -6,7 +6,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 public sealed class LoginHandler(
     IUserCredentialsRepository users,
     IPasswordHasher hasher,
-    ITokenPairIssuer tokens,
+    ILoginCompletion completion,
     DummyPasswordHash dummyHash,
     ILogger<LoginHandler> logger)
 {
@@ -60,21 +60,7 @@ public sealed class LoginHandler(
             return Failed(Inactive, user.Id);
         }
 
-        return SignTokens(user.Id);
-    }
-
-    private LoginResult SignTokens(Guid userId)
-    {
-        try
-        {
-            var result = new LoginResult.Success(tokens.Issue(userId));
-            logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.LoginSucceeded, userId);
-            return result;
-        }
-        catch (Exception e)
-        {
-            return Unavailable(e);
-        }
+        return await completion.CompleteAsync(user.Id, ct);
     }
 
     private LoginResult Failed(string reason, Guid? userId)

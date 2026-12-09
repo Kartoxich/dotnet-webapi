@@ -79,12 +79,9 @@ public class ConfirmConcurrencyTests(WebApplicationFactory<Program> factory)
             User user = User.Register(email, "hash", requireConfirmation: true);
             db.Users.Add(user);
 
-            (ChallengeIssuance issuance, string secret, _, _) =
-                ConfirmationChallenge.New(ChallengeMethod.Otp, codeOptions, new ResendOptions
-                {
-                    CooldownSeconds = 60,
-                    PerMinute = 5,
-                });
+            (ChallengeIssuance issuance, string secret) = ConfirmationChallenge.New(
+                ChallengeMethod.Otp, codeOptions.KeyBytes,
+                TimeSpan.FromMinutes(codeOptions.TtlMinutes), TimeProvider.System);
 
             db.RegistrationChallenges.Add(new RegistrationChallenge
             {

@@ -26,7 +26,9 @@ public class LoginHandlerTests
 
     private LoginHandler Create(
         FakeCredentials users, IPasswordHasher? hasher = null, ITokenPairIssuer? tokens = null) =>
-        new(users, hasher ?? _hasher, tokens ?? new TokenPairIssuer(_jwt), new DummyPasswordHash(_hasher), _logger);
+        new(users, hasher ?? _hasher,
+            new DirectLoginCompletion(tokens ?? new TokenPairIssuer(_jwt), _logger),
+            new DummyPasswordHash(_hasher), _logger);
 
     [Fact]
     public async Task ActiveUserWithRightPassword_ReturnsBothTokensForThatUser()
@@ -132,7 +134,7 @@ public class LoginHandlerTests
     [Fact]
     public async Task SigningThrows_ReturnsUnavailableWithNoTokens()
     {
-        var result = await Create(new FakeCredentials(UserWith()), tokens: new ThrowingIssuer())
+        var result = await Create(new FakeCredentials(UserWith()), tokens: new FailingTokenIssuer())
             .LoginAsync(Email, Password, CancellationToken.None);
 
         Assert.IsType<LoginResult.Unavailable>(result);
@@ -189,12 +191,7 @@ public class LoginHandlerTests
         public bool Verify(string password, string hash) => throw new InvalidOperationException("hasher");
     }
 
-    private sealed class ThrowingIssuer : ITokenPairIssuer
-    {
-        public TokenPair Issue(Guid userId) => throw new InvalidOperationException("signing");
-    }
-
-    private sealed class CapturingLogger : ILogger<LoginHandler>
+    private sealed class CapturingLogger : ILogger<LoginHandler>, ILogger<DirectLoginCompletion>
     {
         private readonly List<string> _lines = [];
 

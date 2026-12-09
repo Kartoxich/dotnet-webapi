@@ -1,9 +1,11 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Email.Templates;
 
 public sealed class OtpEmailTemplate : IConfirmationEmailTemplate
 {
+    public ConfirmationPurpose Purpose => ConfirmationPurpose.Registration;
     public ChallengeMethod Method => ChallengeMethod.Otp;
 
     public (string Subject, string Body) Render(string secret, TimeSpan ttl) => (

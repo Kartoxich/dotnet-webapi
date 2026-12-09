@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 public sealed record ConfirmResponse(
@@ -19,5 +21,6 @@ public static class ConfirmResponses
 
         ConfirmResult.InvalidRequest invalid
             => TypedResults.ValidationProblem(invalid.Errors.ToDictionary()),
+        _ => throw new UnreachableException(),
     };
 }

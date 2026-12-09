@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
@@ -17,6 +18,8 @@ public static class LoginResponses
             StatusCodes.Status401Unauthorized),
 
         LoginResult.Unavailable => AuthProblems.ServiceUnavailable(),
+
+        _ => throw new UnreachableException(),
     };
 
     private static IResult SignedIn(LoginResult.Success success, HttpResponse response)
