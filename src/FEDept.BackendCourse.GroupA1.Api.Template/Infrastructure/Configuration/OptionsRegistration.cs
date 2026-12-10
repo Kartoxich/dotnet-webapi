@@ -51,8 +51,11 @@ public static class OptionsRegistration
 
         services.AddOptions<EmailOptions>()
             .Bind(config.GetSection(EmailSection))
-            .Validate(o => Uri.TryCreate(o.ConfirmationLinkBaseUrl, UriKind.Absolute, out _),
-                $"{EmailSection}:ConfirmationLinkBaseUrl must be an absolute URL.")
+            .Validate(o => IsLinkBase(o.ConfirmationLinkBaseUrl),
+                $"{EmailSection}:ConfirmationLinkBaseUrl must be an absolute http(s) URL without a fragment.")
+            .Validate(o => IsLinkBase(o.LoginConfirmationLinkBaseUrl),
+                $"{EmailSection}:LoginConfirmationLinkBaseUrl must be an absolute http(s) URL without a fragment " +
+                "(the token is appended as #token=...).")
             .ValidateOnStart();
 
         services.AddOptions<SecurityOptions>()
@@ -81,4 +84,10 @@ public static class OptionsRegistration
 
         return services;
     }
+
+    // On Unix "/path" parses as an absolute file:// URI, so the scheme must be checked too.
+    private static bool IsLinkBase(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+        && uri.Scheme is "http" or "https"
+        && uri.Fragment.Length == 0;
 }

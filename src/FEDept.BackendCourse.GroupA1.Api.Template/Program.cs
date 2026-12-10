@@ -64,6 +64,8 @@ builder.Services.AddOpenApi()
     .AddSingleton<DummyPasswordHash>()
     .AddSingleton<IConfirmationEmailTemplate, OtpEmailTemplate>()
     .AddSingleton<IConfirmationEmailTemplate, MagicLinkEmailTemplate>()
+    .AddSingleton<IConfirmationEmailTemplate, LoginOtpEmailTemplate>()
+    .AddSingleton<IConfirmationEmailTemplate, LoginMagicLinkEmailTemplate>()
     .AddSingleton<IEmailSender, SmtpEmailSender>()
     .AddAuthRateLimiting()
     .ConfigureHttpJsonOptions(o =>
