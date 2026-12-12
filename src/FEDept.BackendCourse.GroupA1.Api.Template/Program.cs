@@ -21,6 +21,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Session;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Health;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration
@@ -54,7 +55,11 @@ builder.Services.AddOpenApi()
     .AddScoped<RegisterHandler>()
     .AddScoped<ConfirmHandler>()
     .AddScoped<ResendHandler>()
-    .AddScoped<ILoginCompletion, DirectLoginCompletion>()
+    .AddScoped<DirectLoginCompletion>()
+    .AddScoped<ConfirmationLoginCompletion>()
+    .AddScoped<ILoginCompletion>(sp => sp.GetRequiredService<IOptions<LoginOptions>>().Value.EmailConfirmationEnabled
+        ? sp.GetRequiredService<ConfirmationLoginCompletion>()
+        : sp.GetRequiredService<DirectLoginCompletion>())
     .AddScoped<LoginHandler>()
     .AddScoped<RefreshHandler>()
     .AddSingleton<LogoutHandler>()

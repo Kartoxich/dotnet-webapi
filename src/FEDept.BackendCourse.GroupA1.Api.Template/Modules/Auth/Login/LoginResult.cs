@@ -13,4 +13,10 @@ public abstract record LoginResult
     public sealed record InvalidCredentials() : LoginResult;
 
     public sealed record Unavailable() : LoginResult;
+
+    public sealed record ConfirmationRequired(ConfirmationTicket Ticket) : LoginResult;
+
+    public sealed record Throttled(TimeSpan RetryAfter) : LoginResult;
+
+    public sealed record MailFailed(ConfirmationTicket Ticket) : LoginResult;
 }

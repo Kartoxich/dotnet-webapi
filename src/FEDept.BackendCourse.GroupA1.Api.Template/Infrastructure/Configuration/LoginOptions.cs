@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
 
 public sealed class LoginOptions
@@ -9,4 +11,7 @@ public sealed class LoginOptions
     public required string EmailConfirmationMethod { get; init; }
     public required string FrontendOrigin { get; init; }
     public required int PerMinute { get; init; }
+
+    private byte[]? _keyBytes;
+    public byte[] KeyBytes => _keyBytes ??= Encoding.UTF8.GetBytes(ChallengeHmacKey);
 }

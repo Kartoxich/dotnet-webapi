@@ -19,6 +19,22 @@ public static class LoginResponses
 
         LoginResult.Unavailable => AuthProblems.ServiceUnavailable(),
 
+        LoginResult.ConfirmationRequired required
+            => Results.Accepted(value: ConfirmationTicketResponses.From(required.Ticket)),
+
+        LoginResult.Throttled throttled => AuthProblem.Response(
+            AuthErrorTypes.LoginRateLimit,
+            "Sign-in confirmation requested too often",
+            StatusCodes.Status429TooManyRequests,
+            new Dictionary<string, string>
+            {
+                ["Retry-After"] = ((int)Math.Ceiling(throttled.RetryAfter.TotalSeconds)).ToString(),
+            }),
+
+        LoginResult.MailFailed failed => Results.Json(
+            ConfirmationTicketResponses.From(failed.Ticket),
+            statusCode: StatusCodes.Status503ServiceUnavailable),
+
         _ => throw new UnreachableException(),
     };
 

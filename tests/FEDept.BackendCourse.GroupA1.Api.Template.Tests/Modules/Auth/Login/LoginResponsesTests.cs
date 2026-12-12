@@ -2,6 +2,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth.Login;
@@ -48,6 +49,45 @@ public class LoginResponsesTests
         var (result, response) = Map(new LoginResult.InvalidRequest(errors));
 
         Assert.Equal(400, ((IStatusCodeHttpResult)result).StatusCode);
+        Assert.Equal(0, response.Headers.SetCookie.Count);
+    }
+
+    private static ConfirmationTicket Ticket() =>
+        new(FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm.ChallengeMethod.Otp,
+            Guid.NewGuid(), DateTimeOffset.UtcNow.AddMinutes(10), TimeSpan.FromMinutes(10), TimeSpan.FromSeconds(60));
+
+    [Fact]
+    public void ConfirmationRequired_Is202WithoutCookies()
+    {
+        var (result, response) = Map(new LoginResult.ConfirmationRequired(Ticket()));
+
+        Assert.Equal(202, ((IStatusCodeHttpResult)result).StatusCode);
+        Assert.Equal(0, response.Headers.SetCookie.Count);
+    }
+
+    [Fact]
+    public async Task Throttled_Is429WithRetryAfterRoundedUp()
+    {
+        var (result, response) = Map(new LoginResult.Throttled(TimeSpan.FromSeconds(12.2)));
+        var context = new DefaultHttpContext();
+        context.RequestServices = new ServiceCollection().AddLogging().AddProblemDetails().BuildServiceProvider();
+
+        await result.ExecuteAsync(context);
+
+        Assert.Equal(429, context.Response.StatusCode);
+        Assert.Equal("13", context.Response.Headers.RetryAfter.ToString());
+        Assert.Equal(0, response.Headers.SetCookie.Count);
+    }
+
+    [Fact]
+    public void MailFailed_Is503AndKeepsTheAttemptIdForResend()
+    {
+        ConfirmationTicket ticket = Ticket();
+        var (result, response) = Map(new LoginResult.MailFailed(ticket));
+
+        Assert.Equal(503, ((IStatusCodeHttpResult)result).StatusCode);
+        var body = Assert.IsType<ConfirmationTicketResponse>(((IValueHttpResult)result).Value);
+        Assert.Equal(ticket.AttemptId, body.AttemptId);
         Assert.Equal(0, response.Headers.SetCookie.Count);
     }
 }

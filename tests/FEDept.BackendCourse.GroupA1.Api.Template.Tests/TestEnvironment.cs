@@ -12,7 +12,7 @@ internal static class TestEnvironment
         Set("Jwt__Issuer", "test-issuer");
         Set("Jwt__Audience", "test-audience");
         Set("Login__ChallengeHmacKey", "test-challenge-key-0123456789abcdef-ccc");
-        Set("Login__EmailConfirmationEnabled", "true");
+        Set("Login__EmailConfirmationEnabled", "false");
         Set("Login__EmailConfirmationMethod", "otp");
         Set("Login__FrontendOrigin", "http://localhost:3000");
     }

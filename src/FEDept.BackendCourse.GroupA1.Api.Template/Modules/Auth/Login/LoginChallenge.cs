@@ -33,9 +33,11 @@ public class LoginChallenge
 
     public bool IsExpired(DateTimeOffset now, TimeSpan ttl) => LastSentAt + ttl <= now;
 
-    public TimeSpan PauseLeft(DateTimeOffset now, TimeSpan cooldown)
+    public TimeSpan PauseLeft(DateTimeOffset now, TimeSpan cooldown) => PauseLeft(LastSentAt, now, cooldown);
+
+    public static TimeSpan PauseLeft(DateTimeOffset lastSentAt, DateTimeOffset now, TimeSpan cooldown)
     {
-        TimeSpan left = LastSentAt + cooldown - now;
+        TimeSpan left = lastSentAt + cooldown - now;
         return left > TimeSpan.Zero ? left : TimeSpan.Zero;
     }
 
