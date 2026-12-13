@@ -1,5 +1,7 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Resend;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Logout;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Refresh;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
@@ -33,6 +35,18 @@ public static class AuthEndpoints
                 LoginResponses.From(await handler.LoginAsync(request.Email, request.Password, ct), http.Response))
             .RequireRateLimiting(AuthRateLimiting.LoginPolicyName)
             .WithLoginDocumentation();
+
+        app.MapPost("/auth/login/confirm", async (
+                LoginConfirmRequest request, LoginConfirmHandler handler, HttpContext http, CancellationToken ct) =>
+                LoginConfirmResponses.From(await handler.ConfirmAsync(request, ct), http.Response))
+            .RequireRateLimiting(AuthRateLimiting.LoginConfirmPolicyName)
+            .WithLoginConfirmDocumentation();
+
+        app.MapPost("/auth/login/resend", async (
+                LoginResendRequest request, LoginResendHandler handler, CancellationToken ct) =>
+                LoginResendResponses.From(await handler.ResendAsync(request, ct)))
+            .RequireRateLimiting(AuthRateLimiting.LoginResendPolicyName)
+            .WithLoginResendDocumentation();
 
         app.MapPost("/auth/refresh", async (RefreshHandler handler, HttpContext http, CancellationToken ct) =>
                 RefreshResponses.From(

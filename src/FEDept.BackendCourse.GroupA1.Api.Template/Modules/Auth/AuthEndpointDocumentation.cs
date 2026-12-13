@@ -72,10 +72,49 @@ public static class AuthEndpointDocumentation
                 "(Path=/, 15 minutes) and refresh_token (Path=/auth/refresh, 30 days), both " +
                 "HttpOnly, Secure and SameSite=Strict. An unknown email, a wrong password and " +
                 "an account that is not active all get the same 401, so the answer never " +
-                "reveals whether the account exists.")
+                "reveals whether the account exists. With sign-in confirmation enabled, a correct " +
+                "password answers 202 with a ticket (method, attemptId, expiry) and emails a code " +
+                "or a link; finish with POST /auth/login/confirm. A repeated login inside the " +
+                "pause answers 429, and a failed mail answers 503 with the same ticket.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ConfirmationTicketResponse>(StatusCodes.Status202Accepted)
+            .Produces<ProblemDocument>(StatusCodes.Status400BadRequest)
+            .Produces<ProblemDocument>(StatusCodes.Status401Unauthorized)
+            .Produces<ProblemDocument>(StatusCodes.Status429TooManyRequests)
+            .Produces<ProblemDocument>(StatusCodes.Status503ServiceUnavailable)
+            .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema);
+
+    public static RouteHandlerBuilder WithLoginConfirmDocumentation(
+        this RouteHandlerBuilder builder) =>
+        builder
+            .WithTags(AuthTag)
+            .WithName("ConfirmLogin")
+            .WithSummary("Finish a login with the emailed code or link")
+            .WithDescription(
+                "Send attemptId with the six-digit code, or only the token of a magic link, never both. " +
+                "On success answers 204 and sets the same two cookies as a direct login. Unknown, " +
+                "replaced, expired and wrong secrets all get the same 400. Five wrong codes burn the " +
+                "attempt: the next call answers 429. The secret is only compared, never returned.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ProblemDocument>(StatusCodes.Status400BadRequest)
             .Produces<ProblemDocument>(StatusCodes.Status401Unauthorized)
+            .Produces<ProblemDocument>(StatusCodes.Status429TooManyRequests)
+            .Produces<ProblemDocument>(StatusCodes.Status503ServiceUnavailable)
+            .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema);
+
+    public static RouteHandlerBuilder WithLoginResendDocumentation(
+        this RouteHandlerBuilder builder) =>
+        builder
+            .WithTags(AuthTag)
+            .WithName("ResendLoginConfirmation")
+            .WithSummary("Send the sign-in code or link again")
+            .WithDescription(
+                "Takes the attemptId from the login ticket and emails a new secret of the same method; " +
+                "the old one stops working and the attempt counter restarts. An expired attempt may be " +
+                "resent. Asking sooner than the pause answers 429 with Retry-After. A failed mail answers " +
+                "503 with the ticket, so the client can try again later.")
+            .Produces<ConfirmationTicketResponse>(StatusCodes.Status202Accepted)
+            .Produces<ProblemDocument>(StatusCodes.Status400BadRequest)
             .Produces<ProblemDocument>(StatusCodes.Status429TooManyRequests)
             .Produces<ProblemDocument>(StatusCodes.Status503ServiceUnavailable)
             .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema);

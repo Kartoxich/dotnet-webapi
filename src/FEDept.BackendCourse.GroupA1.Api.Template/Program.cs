@@ -14,6 +14,8 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Jwt;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Resend;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Logout;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Refresh;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
@@ -61,6 +63,8 @@ builder.Services.AddOpenApi()
         ? sp.GetRequiredService<ConfirmationLoginCompletion>()
         : sp.GetRequiredService<DirectLoginCompletion>())
     .AddScoped<LoginHandler>()
+    .AddScoped<LoginConfirmHandler>()
+    .AddScoped<LoginResendHandler>()
     .AddScoped<RefreshHandler>()
     .AddSingleton<LogoutHandler>()
     .AddSingleton(TimeProvider.System)

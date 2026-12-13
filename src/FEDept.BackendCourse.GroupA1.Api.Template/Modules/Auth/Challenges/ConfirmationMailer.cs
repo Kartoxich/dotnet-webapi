@@ -14,13 +14,15 @@ public sealed class ConfirmationMailer(IEmailSender emailSender, ILogger<Confirm
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogError(ex, "{Event}: {UserId}", AuthAuditEvents.ConfirmationMailFailed, userId);
+            logger.LogError(
+                ex, "{Event}: {UserId} {Purpose} {AttemptId}",
+                AuthAuditEvents.ConfirmationMailFailed, userId, message.Purpose, message.Ticket.AttemptId);
             return false;
         }
 
         logger.LogInformation(
-            "{Event}: {Method} to {UserId}",
-            AuthAuditEvents.ConfirmationSent, message.Method.ToColumn(), userId);
+            "{Event}: {Method} {Purpose} to {UserId} {AttemptId}",
+            AuthAuditEvents.ConfirmationSent, message.Method.ToColumn(), message.Purpose, userId, message.Ticket.AttemptId);
         return true;
     }
 }

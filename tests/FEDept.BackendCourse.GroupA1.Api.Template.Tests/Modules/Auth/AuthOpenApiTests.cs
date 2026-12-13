@@ -56,7 +56,23 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/login");
 
+        Assert.Equal(["202", "204", "400", "401", "429", "503"], Statuses(operation));
+    }
+
+    [Fact]
+    public async Task LoginConfirm_DocumentsCookieSuccessNeutralFailuresThrottleAndOutage()
+    {
+        JsonElement operation = Path(await DocumentAsync(), "/auth/login/confirm");
+
         Assert.Equal(["204", "400", "401", "429", "503"], Statuses(operation));
+    }
+
+    [Fact]
+    public async Task LoginResend_DocumentsAcceptedThrottledAndMailFailure()
+    {
+        JsonElement operation = Path(await DocumentAsync(), "/auth/login/resend");
+
+        Assert.Equal(["202", "400", "429", "503"], Statuses(operation));
     }
 
     [Fact]
@@ -81,7 +97,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
         JsonElement document = await DocumentAsync();
 
         foreach (var path in new[]
-                 { "/auth/register", "/auth/register/confirm", "/auth/register/resend", "/auth/login", "/auth/refresh", "/auth/logout" })
+                 { "/auth/register", "/auth/register/confirm", "/auth/register/resend", "/auth/login", "/auth/login/confirm", "/auth/login/resend", "/auth/refresh", "/auth/logout" })
         {
             JsonElement operation = Path(document, path);
 
