@@ -28,9 +28,7 @@ public static class LoginResponses
                 ["Retry-After"] = ((int)Math.Ceiling(throttled.RetryAfter.TotalSeconds)).ToString(),
             }),
 
-        LoginResult.MailFailed failed => Results.Json(
-            ConfirmationTicketResponses.From(failed.Ticket),
-            statusCode: StatusCodes.Status503ServiceUnavailable),
+        LoginResult.MailFailed failed => ConfirmationTicketResponses.MailFailed(failed.Ticket),
 
         _ => throw new UnreachableException(),
     };

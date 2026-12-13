@@ -13,6 +13,9 @@ public static class ConfirmationTicketResponses
             ExpiresInSeconds: (int)ticket.Ttl.TotalSeconds,
             ResendAfterSeconds: (int)ticket.ResendAfter.TotalSeconds);
 
+    public static IResult MailFailed(ConfirmationTicket ticket) =>
+        Results.Json(From(ticket), statusCode: StatusCodes.Status503ServiceUnavailable);
+
     public static ConfirmationTicketResponse Neutral() =>
         new(
             ConfirmationRequired: false,

@@ -3,6 +3,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Resend;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Logout;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Refresh;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
@@ -15,7 +16,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
 public class AuthAuditEventsTests
 {
     private static readonly Type[] HandlerTypes =
-        [typeof(RegisterHandler), typeof(ConfirmHandler), typeof(ResendHandler), typeof(LoginHandler), typeof(LoginConfirmHandler), typeof(DirectLoginCompletion), typeof(ConfirmationMailer), typeof(RefreshHandler), typeof(LogoutHandler), typeof(SessionEndpointFilter), typeof(ChallengeDelivery)];
+        [typeof(RegisterHandler), typeof(ConfirmHandler), typeof(ResendHandler), typeof(LoginHandler), typeof(LoginConfirmHandler), typeof(LoginResendHandler), typeof(DirectLoginCompletion), typeof(ConfirmationMailer), typeof(RefreshHandler), typeof(LogoutHandler), typeof(SessionEndpointFilter), typeof(ChallengeDelivery)];
 
     private static string[] Values() =>
         typeof(AuthAuditEvents)

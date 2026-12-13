@@ -34,6 +34,11 @@ public static class AuthAuditEvents
     public const string LoginConfirmExpired = "auth.login.confirm.expired";
     public const string LoginConfirmUnavailable = "auth.login.confirm.unavailable";
 
+    public const string LoginResendSucceeded = "auth.login.resend.succeeded";
+    public const string LoginResendThrottled = "auth.login.resend.throttled";
+    public const string LoginResendRejected = "auth.login.resend.rejected";
+    public const string LoginResendUnavailable = "auth.login.resend.unavailable";
+
     public const string RefreshSucceeded = "auth.refresh.succeeded";
     public const string RefreshRejected = "auth.refresh.rejected";
     public const string RefreshUnavailable = "auth.refresh.unavailable";
