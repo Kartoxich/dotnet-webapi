@@ -12,10 +12,7 @@ public static class LoginResponses
         LoginResult.InvalidRequest invalid
             => TypedResults.ValidationProblem(invalid.Errors.ToDictionary()),
 
-        LoginResult.InvalidCredentials => AuthProblem.Response(
-            AuthErrorTypes.InvalidCredentials,
-            "Invalid email or password",
-            StatusCodes.Status401Unauthorized),
+        LoginResult.InvalidCredentials => AuthProblems.InvalidCredentials(),
 
         LoginResult.Unavailable => AuthProblems.ServiceUnavailable(),
 

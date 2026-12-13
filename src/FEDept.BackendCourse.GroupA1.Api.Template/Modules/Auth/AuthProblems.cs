@@ -9,6 +9,11 @@ public static class AuthProblems
         "Invalid session",
         StatusCodes.Status401Unauthorized);
 
+    public static IResult InvalidCredentials() => AuthProblem.Response(
+        AuthErrorTypes.InvalidCredentials,
+        "Invalid email or password",
+        StatusCodes.Status401Unauthorized);
+
     public static IResult ServiceUnavailable() => AuthProblem.Response(
         AuthErrorTypes.ServiceUnavailable,
         "Service temporarily unavailable",

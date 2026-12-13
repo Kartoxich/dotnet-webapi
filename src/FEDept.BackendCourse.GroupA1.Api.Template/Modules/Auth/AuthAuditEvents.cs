@@ -26,6 +26,14 @@ public static class AuthAuditEvents
     public const string LoginChallengeCreated = "auth.login.challenge_created";
     public const string LoginThrottled = "auth.login.throttled";
 
+    public const string LoginConfirmSucceeded = "auth.login.confirm.succeeded";
+    public const string LoginConfirmRejected = "auth.login.confirm.rejected";
+    public const string LoginConfirmCodeMismatch = "auth.login.confirm.code_mismatch";
+    public const string LoginConfirmAttemptsExhausted = "auth.login.confirm.attempts_exhausted";
+    public const string LoginConfirmUserInactive = "auth.login.confirm.user_inactive";
+    public const string LoginConfirmExpired = "auth.login.confirm.expired";
+    public const string LoginConfirmUnavailable = "auth.login.confirm.unavailable";
+
     public const string RefreshSucceeded = "auth.refresh.succeeded";
     public const string RefreshRejected = "auth.refresh.rejected";
     public const string RefreshUnavailable = "auth.refresh.unavailable";

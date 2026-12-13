@@ -2,6 +2,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Logout;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Refresh;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
@@ -14,7 +15,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
 public class AuthAuditEventsTests
 {
     private static readonly Type[] HandlerTypes =
-        [typeof(RegisterHandler), typeof(ConfirmHandler), typeof(ResendHandler), typeof(LoginHandler), typeof(DirectLoginCompletion), typeof(ConfirmationMailer), typeof(RefreshHandler), typeof(LogoutHandler), typeof(SessionEndpointFilter), typeof(ChallengeDelivery)];
+        [typeof(RegisterHandler), typeof(ConfirmHandler), typeof(ResendHandler), typeof(LoginHandler), typeof(LoginConfirmHandler), typeof(DirectLoginCompletion), typeof(ConfirmationMailer), typeof(RefreshHandler), typeof(LogoutHandler), typeof(SessionEndpointFilter), typeof(ChallengeDelivery)];
 
     private static string[] Values() =>
         typeof(AuthAuditEvents)
@@ -53,9 +54,12 @@ public class AuthAuditEventsTests
 
     private static IEnumerable<string> SourceFiles(Type type)
     {
+        // Namespace below Modules.Auth maps to folders: ...Auth.Login.Confirm -> Modules/Auth/Login/Confirm.
+        const string authNamespace = "FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.";
+        var relative = type.Namespace![authNamespace.Length..].Split('.');
+
         var folder = Path.Combine(
-            RepositoryRoot(), "src", "FEDept.BackendCourse.GroupA1.Api.Template", "Modules", "Auth",
-            type.Namespace!.Split('.').Last());
+            [RepositoryRoot(), "src", "FEDept.BackendCourse.GroupA1.Api.Template", "Modules", "Auth", .. relative]);
 
         return Directory.GetFiles(folder, "*.cs").Select(File.ReadAllText);
     }
