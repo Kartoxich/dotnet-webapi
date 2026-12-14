@@ -3,7 +3,10 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 public enum UserStatus
 {
     Pending,
-    Active
+    Active,
+    Blocked,
+    Deleting,
+    Deleted
 }
 
 public static class UserStatusExtensions
@@ -12,6 +15,9 @@ public static class UserStatusExtensions
     {
         UserStatus.Pending => "pending",
         UserStatus.Active => "active",
+        UserStatus.Blocked => "blocked",
+        UserStatus.Deleting => "deleting",
+        UserStatus.Deleted => "deleted",
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
     };
 
@@ -19,6 +25,9 @@ public static class UserStatusExtensions
     {
         "pending" => UserStatus.Pending,
         "active" => UserStatus.Active,
+        "blocked" => UserStatus.Blocked,
+        "deleting" => UserStatus.Deleting,
+        "deleted" => UserStatus.Deleted,
         _ => throw new InvalidOperationException($"Unknown user status: {s}"),
     };
 }

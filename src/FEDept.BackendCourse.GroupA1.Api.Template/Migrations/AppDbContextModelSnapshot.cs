@@ -204,7 +204,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Migrations
 
                     b.ToTable("users", null, t =>
                         {
-                            t.HasCheckConstraint("ck_users_status", "status IN ('pending', 'active')");
+                            t.HasCheckConstraint("ck_users_status", "status IN ('pending', 'active', 'blocked', 'deleting', 'deleted')");
                         });
                 });
 
