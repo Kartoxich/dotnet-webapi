@@ -1,5 +1,5 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
-using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using Microsoft.Extensions.Options;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Security;

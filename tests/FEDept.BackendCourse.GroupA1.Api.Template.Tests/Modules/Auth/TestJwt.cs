@@ -1,4 +1,4 @@
-using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Jwt;
 using Microsoft.Extensions.Options;
 

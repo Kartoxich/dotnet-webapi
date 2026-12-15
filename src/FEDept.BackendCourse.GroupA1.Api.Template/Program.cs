@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FEDept.BackendCourse.GroupA1.Api.Template.Extensions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Email;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Email.Templates;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Errors;

@@ -1,4 +1,4 @@
-using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Security;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using Microsoft.Extensions.Options;

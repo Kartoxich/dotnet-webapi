@@ -1,7 +1,8 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Rules;
 using Microsoft.Extensions.Options;
 
-namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.OptionsValidators;
 
 public sealed class JwtOptionsValidator(IOptions<CodeOptions> code) : IValidateOptions<JwtOptions>
 {

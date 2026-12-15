@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 
 public sealed class CodeOptions
 {
