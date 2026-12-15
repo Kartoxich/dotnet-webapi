@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Xunit;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Rules;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Infrastructure.Configuration;
 
@@ -24,11 +25,10 @@ public class AuthOptionsValidatorTests
     };
 
     private static LoginOptions Login(
-        string hmac = Hmac, string method = "otp", string origin = "http://localhost:3000",
-        int perMinute = 30) => new()
+        string hmac = Hmac, string method = "otp", int perMinute = 30) => new()
     {
         ChallengeHmacKey = hmac, EmailConfirmationEnabled = true,
-        EmailConfirmationMethod = method, FrontendOrigin = origin, PerMinute = perMinute,
+        EmailConfirmationMethod = method, PerMinute = perMinute,
     };
 
     private static ValidateOptionsResult ValidateJwt(JwtOptions o) =>
@@ -102,22 +102,6 @@ public class AuthOptionsValidatorTests
     [InlineData("MagicLink")]
     public void Login_BadMethod_Fails(string method) =>
         Assert.True(ValidateLogin(Login(method: method)).Failed);
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("localhost:3000")]
-    [InlineData("ftp://localhost")]
-    [InlineData("http://localhost:3000/")]
-    [InlineData("http://localhost:3000/app")]
-    [InlineData("http://localhost:3000?x=1")]
-    public void Login_BadOrigin_Fails(string origin) =>
-        Assert.True(ValidateLogin(Login(origin: origin)).Failed);
-
-    [Theory]
-    [InlineData("https://app.example.com")]
-    [InlineData("http://localhost:3000")]
-    public void Login_GoodOrigin_Succeeds(string origin) =>
-        Assert.True(ValidateLogin(Login(origin: origin)).Succeeded);
 
     [Fact]
     public void Login_ShortHmacKey_Fails() => Assert.True(ValidateLogin(Login(hmac: "short")).Failed);

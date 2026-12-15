@@ -1,3 +1,4 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Rules;
 using Microsoft.Extensions.Options;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;

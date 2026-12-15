@@ -26,7 +26,6 @@ internal sealed class LoginTestData(IServiceProvider services, TimeProvider time
         ChallengeHmacKey = Key,
         EmailConfirmationEnabled = true,
         EmailConfirmationMethod = method,
-        FrontendOrigin = "http://localhost:4200",
         PerMinute = 10,
     });
 

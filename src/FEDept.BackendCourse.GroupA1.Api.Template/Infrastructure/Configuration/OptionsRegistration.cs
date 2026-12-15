@@ -80,6 +80,11 @@ public static class OptionsRegistration
             .Bind(config.GetSection(RefreshOptions.SectionName))
             .Validate(o => o.PerMinute > 0, $"{RefreshOptions.SectionName}:PerMinute must be positive.")
             .ValidateOnStart();
+
+        services.AddOptions<CorsOptions>()
+            .Bind(config.GetSection(CorsOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<CorsOptions>, CorsOptionsValidator>();
         #endregion
 
         return services;

@@ -14,7 +14,6 @@ internal static class TestEnvironment
         Set("Login__ChallengeHmacKey", "test-challenge-key-0123456789abcdef-ccc");
         Set("Login__EmailConfirmationEnabled", "false");
         Set("Login__EmailConfirmationMethod", "otp");
-        Set("Login__FrontendOrigin", "http://localhost:3000");
     }
 
     private static void Set(string key, string value) =>
