@@ -13,6 +13,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Csrf;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Jwt;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Confirm;
@@ -84,6 +85,7 @@ builder.Services.AddOpenApi()
     .AddSingleton<IConfirmationEmailTemplate, LoginMagicLinkEmailTemplate>()
     .AddSingleton<IEmailSender, SmtpEmailSender>()
     .AddAuthRateLimiting()
+    .AddAuthCors()
     .ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(
         new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
@@ -101,6 +103,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
+app.UseCors();
+app.UseMiddleware<CsrfMiddleware>();
 app.UseRateLimiter();
 
 app.MapHealthEndpoints(connectionString);

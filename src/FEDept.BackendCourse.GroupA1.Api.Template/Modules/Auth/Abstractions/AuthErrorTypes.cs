@@ -19,5 +19,6 @@ public static class AuthErrorTypes
 
     public const string InvalidCredentials = Prefix + "invalid-credentials";
     public const string InvalidSession = Prefix + "invalid-session";
+    public const string CsrfRejected = Prefix + "csrf-rejected";
     public const string ServiceUnavailable = Prefix + "service-unavailable";
 }

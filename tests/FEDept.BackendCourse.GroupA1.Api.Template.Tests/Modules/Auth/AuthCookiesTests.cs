@@ -1,7 +1,9 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Jwt;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
@@ -90,6 +92,48 @@ public class AuthCookiesTests
             Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private static DefaultHttpContext CrossSiteContext() => new()
+    {
+        RequestServices = new ServiceCollection()
+            .AddSingleton(Microsoft.Extensions.Options.Options.Create(
+                new CorsOptions { TrustedOrigin = "https://app.example.com", CrossSite = true }))
+            .BuildServiceProvider(),
+    };
+
+    [Fact]
+    public void CrossSite_AppendUsesSameSiteNoneAndStaysSecure()
+    {
+        var context = CrossSiteContext();
+        AuthCookies.Append(context.Response, new TokenPair("a", "r"));
+
+        foreach (var cookie in context.Response.Headers.SetCookie.ToArray()!)
+        {
+            Assert.Contains("samesite=none", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void CrossSite_ClearHasExactlyTheAttributesOfAppend()
+    {
+        var appended = CrossSiteContext();
+        AuthCookies.Append(appended.Response, new TokenPair("a", "r"));
+        var cleared = CrossSiteContext();
+        AuthCookies.Clear(cleared.Response);
+
+        static string Attributes(string cookie) =>
+            string.Join(";", cookie.Split(';').Skip(1).Select(x => x.Trim().ToLowerInvariant())
+                .Where(x => x.StartsWith("path=") || x is "secure" or "httponly" || x.StartsWith("samesite=")).Order());
+
+        foreach (var name in new[] { "access_token=", "refresh_token=" })
+        {
+            Assert.Equal(
+                Attributes(appended.Response.Headers.SetCookie.Single(c => c!.StartsWith(name))!),
+                Attributes(cleared.Response.Headers.SetCookie.Single(c => c!.StartsWith(name))!));
         }
     }
 }
