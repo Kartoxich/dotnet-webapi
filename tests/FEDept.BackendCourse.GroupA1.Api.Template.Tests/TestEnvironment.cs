@@ -12,6 +12,7 @@ internal static class TestEnvironment
         Set("Jwt__Issuer", "test-issuer");
         Set("Jwt__Audience", "test-audience");
         Set("Login__ChallengeHmacKey", "test-challenge-key-0123456789abcdef-ccc");
+        Set("Audit__UnknownUserKey", "test-audit-key-0123456789abcdef-dddd");
         Set("Login__EmailConfirmationEnabled", "false");
         Set("Login__EmailConfirmationMethod", "otp");
     }

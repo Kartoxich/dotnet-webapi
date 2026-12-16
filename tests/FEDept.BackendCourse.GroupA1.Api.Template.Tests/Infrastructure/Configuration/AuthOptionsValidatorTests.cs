@@ -1,9 +1,8 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.OptionsValidators;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Rules;
 using Microsoft.Extensions.Options;
 using Xunit;
-using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
-using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Rules;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Infrastructure.Configuration;
 
@@ -13,6 +12,7 @@ public class AuthOptionsValidatorTests
     private const string Access = "access-0123456789abcdef-0123456789abc";
     private const string Refresh = "refresh-0123456789abcdef-0123456789ab";
     private const string Hmac = "hmac-0123456789abcdef-0123456789abcdef";
+    private const string AuditKey = "audit-0123456789abcdef-0123456789abcd";
 
     private static IOptions<CodeOptions> Code() => Options.Create(new CodeOptions
     {
@@ -27,17 +27,27 @@ public class AuthOptionsValidatorTests
     };
 
     private static LoginOptions Login(
-        string hmac = Hmac, string method = "otp", int perMinute = 30) => new()
+        string hmac = Hmac, string method = "otp", int perMinute = 30,
+        int failureLimit = 5, int failureWindowMinutes = 15) => new()
     {
         ChallengeHmacKey = hmac, EmailConfirmationEnabled = true,
         EmailConfirmationMethod = method, PerMinute = perMinute,
+        FailureLimit = failureLimit, FailureWindowMinutes = failureWindowMinutes,
     };
+
+    private static AuditOptions Audit(string key = AuditKey) => new() { UnknownUserKey = key };
 
     private static ValidateOptionsResult ValidateJwt(JwtOptions o) =>
         new JwtOptionsValidator(Code()).Validate(null, o);
 
-    private static ValidateOptionsResult ValidateLogin(LoginOptions o, JwtOptions? jwt = null) =>
+    private static ValidateOptionsResult ValidateLogin(
+        LoginOptions o, JwtOptions? jwt = null) =>
         new LoginOptionsValidator(Code(), Options.Create(jwt ?? Jwt())).Validate(null, o);
+
+    private static ValidateOptionsResult ValidateAudit(
+        AuditOptions o, LoginOptions? login = null, JwtOptions? jwt = null) =>
+        new AuditOptionsValidator(Code(), Options.Create(jwt ?? Jwt()), Options.Create(login ?? Login()))
+            .Validate(null, o);
 
     [Fact]
     public void Jwt_Valid_Succeeds() => Assert.True(ValidateJwt(Jwt()).Succeeded);
@@ -114,4 +124,40 @@ public class AuthOptionsValidatorTests
     [InlineData(CodeKey)]
     public void Login_HmacKeyReusesAnotherSecret_Fails(string reused) =>
         Assert.True(ValidateLogin(Login(hmac: reused)).Failed);
+
+    [Theory]
+    [InlineData(0, 15)]
+    [InlineData(-1, 15)]
+    [InlineData(5, 0)]
+    [InlineData(5, -1)]
+    public void Login_NonPositiveFailureSettings_Fails(int limit, int window)
+    {
+        var result = ValidateLogin(Login(failureLimit: limit, failureWindowMinutes: window));
+
+        Assert.True(result.Failed);
+        Assert.Contains(result.Failures!, f => f.Contains("Failure"));
+    }
+
+    [Fact]
+    public void Audit_Valid_Succeeds() => Assert.True(ValidateAudit(Audit()).Succeeded);
+
+    [Fact]
+    public void Audit_ShortKey_Fails() => Assert.True(ValidateAudit(Audit("short")).Failed);
+
+    [Fact]
+    public void Audit_MissingKey_FailsWithoutThrowing()
+    {
+        var result = ValidateAudit(Audit(null!));
+
+        Assert.True(result.Failed);
+        Assert.Contains(result.Failures!, f => f.Contains("Audit:UnknownUserKey"));
+    }
+
+    [Theory]
+    [InlineData(Access)]
+    [InlineData(Refresh)]
+    [InlineData(CodeKey)]
+    [InlineData(Hmac)]
+    public void Audit_KeyReusesAnotherSecret_Fails(string reused) =>
+        Assert.True(ValidateAudit(Audit(reused)).Failed);
 }

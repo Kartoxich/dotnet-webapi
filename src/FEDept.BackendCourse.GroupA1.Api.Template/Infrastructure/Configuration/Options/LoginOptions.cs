@@ -10,6 +10,8 @@ public sealed class LoginOptions
     public required bool EmailConfirmationEnabled { get; init; }
     public required string EmailConfirmationMethod { get; init; }
     public required int PerMinute { get; init; }
+    public required int FailureLimit { get; init; }
+    public required int FailureWindowMinutes { get; init; }
 
     private byte[]? _keyBytes;
     public byte[] KeyBytes => _keyBytes ??= Encoding.UTF8.GetBytes(ChallengeHmacKey);

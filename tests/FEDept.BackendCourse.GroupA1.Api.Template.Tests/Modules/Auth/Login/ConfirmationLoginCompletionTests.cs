@@ -208,6 +208,8 @@ public class ConfirmationLoginCompletionTests(WebApplicationFactory<Program> fac
                 ChallengeHmacKey = LoginKey,
                 EmailConfirmationEnabled = true,
                 EmailConfirmationMethod = method,
+                FailureLimit = 5,
+                FailureWindowMinutes = 15,
                 PerMinute = 10,
             }),
             Options.Create(new CodeOptions { MaxAttempts = 5, PerMinute = 10, TtlMinutes = 10, Key = LoginKey + "x" }),

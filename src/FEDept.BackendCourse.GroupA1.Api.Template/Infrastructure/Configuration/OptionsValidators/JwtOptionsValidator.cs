@@ -13,15 +13,32 @@ public sealed class JwtOptionsValidator(IOptions<CodeOptions> code) : IValidateO
         var errors = new List<string>();
 
         if (!SecretRules.IsValid(options.AccessSecret))
+        {
             errors.Add($"{S}:{nameof(options.AccessSecret)} must be at least {SecretRules.MinBytes} bytes.");
+        }
+
         if (!SecretRules.IsValid(options.RefreshSecret))
+        {
             errors.Add($"{S}:{nameof(options.RefreshSecret)} must be at least {SecretRules.MinBytes} bytes.");
-        if (!SecretRules.AllDistinct(options.AccessSecret, options.RefreshSecret, code.Value.Key))
+        }
+
+        if (!SecretRules.AllDistinct(
+                options.AccessSecret,
+                options.RefreshSecret,
+                code.Value.Key))
+        {
             errors.Add($"{S}:AccessSecret, {S}:RefreshSecret and Code:Key must all differ.");
+        }
+
         if (string.IsNullOrWhiteSpace(options.Issuer))
+        {
             errors.Add($"{S}:{nameof(options.Issuer)} is required.");
+        }
+
         if (string.IsNullOrWhiteSpace(options.Audience))
+        {
             errors.Add($"{S}:{nameof(options.Audience)} is required.");
+        }
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }

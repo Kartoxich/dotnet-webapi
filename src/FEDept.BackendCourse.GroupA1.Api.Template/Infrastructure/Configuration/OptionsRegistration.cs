@@ -87,6 +87,11 @@ public static class OptionsRegistration
             .Bind(config.GetSection(CorsOptions.SectionName))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<CorsOptions>, CorsOptionsValidator>();
+
+        services.AddOptions<AuditOptions>()
+            .Bind(config.GetSection(AuditOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AuditOptions>, AuditOptionsValidator>();
         #endregion
 
         return services;

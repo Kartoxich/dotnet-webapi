@@ -26,6 +26,8 @@ internal sealed class LoginTestData(IServiceProvider services, TimeProvider time
         ChallengeHmacKey = Key,
         EmailConfirmationEnabled = true,
         EmailConfirmationMethod = method,
+        FailureLimit = 5,
+        FailureWindowMinutes = 15,
         PerMinute = 10,
     });
 
