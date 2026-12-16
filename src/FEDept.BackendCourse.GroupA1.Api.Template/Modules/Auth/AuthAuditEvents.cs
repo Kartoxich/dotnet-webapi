@@ -24,6 +24,7 @@ public static class AuthAuditEvents
     public const string LoginFailed = "auth.login.failed";
     public const string LoginUnavailable = "auth.login.unavailable";
     public const string LoginChallengeCreated = "auth.login.challenge_created";
+    public const string LoginFailureLimited = "auth.login.failure_limited";
     public const string LoginThrottled = "auth.login.throttled";
 
     public const string LoginConfirmSucceeded = "auth.login.confirm.succeeded";

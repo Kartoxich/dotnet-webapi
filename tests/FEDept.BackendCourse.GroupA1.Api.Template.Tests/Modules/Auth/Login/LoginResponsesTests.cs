@@ -80,6 +80,24 @@ public class LoginResponsesTests
     }
 
     [Fact]
+    public async Task FailureLimited_Is429WithItsOwnTypeAndRetryAfterRoundedUp()
+    {
+        var (result, response) = Map(new LoginResult.FailureLimited(TimeSpan.FromSeconds(840.1)));
+        var context = new DefaultHttpContext();
+        context.RequestServices = new ServiceCollection().AddLogging().AddProblemDetails().BuildServiceProvider();
+        context.Response.Body = new MemoryStream();
+
+        await result.ExecuteAsync(context);
+
+        context.Response.Body.Position = 0;
+        string body = await new StreamReader(context.Response.Body).ReadToEndAsync();
+        Assert.Equal(429, context.Response.StatusCode);
+        Assert.Equal("841", context.Response.Headers.RetryAfter.ToString());
+        Assert.Contains(AuthErrorTypes.LoginFailureLimit, body);
+        Assert.Equal(0, response.Headers.SetCookie.Count);
+    }
+
+    [Fact]
     public void MailFailed_Is503AndKeepsTheAttemptIdForResend()
     {
         ConfirmationTicket ticket = Ticket();

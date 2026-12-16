@@ -19,6 +19,15 @@ public static class LoginResponses
         LoginResult.ConfirmationRequired required
             => Results.Accepted(value: ConfirmationTicketResponses.From(required.Ticket)),
 
+        LoginResult.FailureLimited limited => AuthProblem.Response(
+            AuthErrorTypes.LoginFailureLimit,
+            "Too many failed sign-in attempts",
+            StatusCodes.Status429TooManyRequests,
+            new Dictionary<string, string>
+            {
+                ["Retry-After"] = ((int)Math.Ceiling(limited.RetryAfter.TotalSeconds)).ToString(),
+            }),
+
         LoginResult.Throttled throttled => AuthProblem.Response(
             AuthErrorTypes.LoginRateLimit,
             "Sign-in confirmation requested too often",

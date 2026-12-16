@@ -14,6 +14,7 @@ public static class AuthErrorTypes
     public const string ResendRateLimit = Prefix + "resend-rate-limit";
 
     public const string LoginRateLimit = Prefix + "login-rate-limit";
+    public const string LoginFailureLimit = Prefix + "login-failure-limit";
     public const string RefreshRateLimit = Prefix + "refresh-rate-limit";
 
     public const string InvalidCredentials = Prefix + "invalid-credentials";

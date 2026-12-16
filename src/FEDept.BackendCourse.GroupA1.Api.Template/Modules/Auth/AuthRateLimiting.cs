@@ -89,7 +89,7 @@ public static class AuthRateLimiting
 
     private static RateLimitPartition<string> PerIp(HttpContext http, int permitLimit) =>
         RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            partitionKey: ClientIp.From(http),
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = permitLimit,

@@ -32,7 +32,7 @@ public static class AuthEndpoints
 
         app.MapPost("/auth/login", async (
                 LoginRequest request, LoginHandler handler, HttpContext http, CancellationToken ct) =>
-                LoginResponses.From(await handler.LoginAsync(request.Email, request.Password, ct), http.Response))
+                LoginResponses.From(await handler.LoginAsync(request.Email, request.Password, ClientIp.From(http), ct), http.Response))
             .RequireRateLimiting(AuthRateLimiting.LoginPolicyName)
             .WithLoginDocumentation();
 

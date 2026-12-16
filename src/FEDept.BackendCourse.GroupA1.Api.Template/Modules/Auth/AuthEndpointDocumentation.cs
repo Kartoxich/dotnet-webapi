@@ -75,7 +75,9 @@ public static class AuthEndpointDocumentation
                 "reveals whether the account exists. With sign-in confirmation enabled, a correct " +
                 "password answers 202 with a ticket (method, attemptId, expiry) and emails a code " +
                 "or a link; finish with POST /auth/login/confirm. A repeated login inside the " +
-                "pause answers 429, and a failed mail answers 503 with the same ticket.")
+                "pause answers 429, and a failed mail answers 503 with the same ticket. After too many " +
+                "failed attempts for one email from one IP, login answers 429 with Retry-After until the " +
+                "window ends, even for the correct password.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ConfirmationTicketResponse>(StatusCodes.Status202Accepted)
             .Produces<ProblemDocument>(StatusCodes.Status400BadRequest)
