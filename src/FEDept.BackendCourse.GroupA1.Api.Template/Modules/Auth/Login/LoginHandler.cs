@@ -8,7 +8,7 @@ public sealed class LoginHandler(
     IPasswordHasher hasher,
     ILoginCompletion completion,
     DummyPasswordHash dummyHash,
-    ILogger<LoginHandler> logger)
+    IAuthAudit audit)
 {
     private const string UnknownUser = "unknown_user";
     private const string BadPassword = "bad_password";
@@ -21,7 +21,7 @@ public sealed class LoginHandler(
         IReadOnlyDictionary<string, string[]> errors = LoginValidator.Validate(normalizedEmail, password);
         if (errors.Count > 0)
         {
-            logger.LogWarning("{Event}: {Fields}", AuthAuditEvents.LoginRejected, string.Join(",", errors.Keys));
+            audit.Write(LogLevel.Warning, AuthAuditEvents.LoginRejected, AuditFields.InvalidFields(errors.Keys));
             return new LoginResult.InvalidRequest(errors);
         }
 
@@ -47,7 +47,7 @@ public sealed class LoginHandler(
 
         if (user is null)
         {
-            return Failed(UnknownUser, null);
+            return Failed(UnknownUser, audit.UnknownUserId(normalizedEmail));
         }
 
         if (!passwordValid)
@@ -63,15 +63,15 @@ public sealed class LoginHandler(
         return await completion.CompleteAsync(user.Id, ct);
     }
 
-    private LoginResult Failed(string reason, Guid? userId)
+    private LoginResult Failed(string reason, AuditUserId userId)
     {
-        logger.LogWarning("{Event}: {Reason} {UserId}", AuthAuditEvents.LoginFailed, reason, userId);
+        audit.Write(LogLevel.Warning, AuthAuditEvents.LoginFailed, new AuditFields(UserId: userId, Reason: reason));
         return new LoginResult.InvalidCredentials();
     }
 
     private LoginResult Unavailable(Exception e)
     {
-        logger.LogError(e, "{Event}", AuthAuditEvents.LoginUnavailable);
+        audit.Write(LogLevel.Error, AuthAuditEvents.LoginUnavailable, exception: e);
         return new LoginResult.Unavailable();
     }
 }

@@ -1,3 +1,4 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
@@ -17,7 +18,7 @@ public class LoginHandlerTests
 
     private readonly Guid _userId = Guid.NewGuid();
     private readonly FakePasswordHasher _hasher = new();
-    private readonly CapturingLogger _logger = new();
+    private readonly CapturingAudit _logger = new();
 
     private readonly JwtService _jwt = TestJwt.Create(new FakeTimeProvider(DateTimeOffset.UtcNow));
 
@@ -150,6 +151,17 @@ public class LoginHandlerTests
     }
 
     [Fact]
+    public async Task UnknownEmail_IsLoggedUnderItsPseudonymNotNull()
+    {
+        await Create(new FakeCredentials(null)).LoginAsync(Email, Password, CancellationToken.None);
+
+        var entry = Assert.Single(_logger.Entries);
+        Assert.Equal(AuthAuditEvents.LoginFailed, entry.Event);
+        Assert.Equal(_logger.UnknownUserId(EmailNormalizer.Normalize(Email)), entry.Fields.UserId);
+        Assert.Equal("unknown_user", entry.Fields.Reason);
+    }
+
+    [Fact]
     public async Task Logs_NeverContainEmailPasswordHashOrTokens()
     {
         var success = await Create(new FakeCredentials(UserWith()))
@@ -189,32 +201,5 @@ public class LoginHandlerTests
     {
         public string Hash(string password) => "hash";
         public bool Verify(string password, string hash) => throw new InvalidOperationException("hasher");
-    }
-
-    private sealed class CapturingLogger : ILogger<LoginHandler>, ILogger<DirectLoginCompletion>
-    {
-        private readonly List<string> _lines = [];
-
-        public string Text => string.Join("\n", _lines);
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            _lines.Add(formatter(state, exception));
-            if (state is IEnumerable<KeyValuePair<string, object?>> pairs)
-            {
-                _lines.AddRange(pairs.Select(p => $"{p.Key}={p.Value}"));
-            }
-
-            if (exception is not null)
-            {
-                _lines.Add(exception.ToString());
-            }
-        }
     }
 }

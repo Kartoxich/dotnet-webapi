@@ -231,12 +231,12 @@ public class LoginResendHandlerTests(WebApplicationFactory<Program> factory)
         User user = await Data.SeedUserAsync();
         var (id, _) = await Data.SeedAttemptAsync(user.Id);
         _time.Advance(LoginTestData.Cooldown);
-        var logger = new ListLogger<LoginResendHandler>();
+        var audit = new CapturingAudit();
 
-        await ResendAsync(id, logger: logger);
-        await ResendAsync(id, logger: logger);
+        await ResendAsync(id, audit: audit);
+        await ResendAsync(id, audit: audit);
 
-        string all = logger.All;
+        string all = audit.Text;
         Assert.Contains(AuthAuditEvents.LoginResendSucceeded, all);
         Assert.Contains(AuthAuditEvents.LoginResendThrottled, all);
         Assert.DoesNotContain(_sender.Sent[0].Secret, all);
@@ -249,7 +249,7 @@ public class LoginResendHandlerTests(WebApplicationFactory<Program> factory)
         Guid? attemptId,
         IEmailSender? sender = null,
         IUnitOfWork? uow = null,
-        ILogger<LoginResendHandler>? logger = null)
+        IAuthAudit? audit = null)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var handler = new LoginResendHandler(
@@ -260,7 +260,7 @@ public class LoginResendHandlerTests(WebApplicationFactory<Program> factory)
             LoginTestData.CodeOptionsFor(),
             LoginTestData.ResendOptionsFor(),
             _time,
-            logger ?? NullLogger<LoginResendHandler>.Instance);
+            audit ?? new CapturingAudit());
 
         return await handler.ResendAsync(new LoginResendRequest(attemptId), default);
     }

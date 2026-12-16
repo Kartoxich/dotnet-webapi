@@ -112,33 +112,3 @@ internal sealed class ThrowingUnitOfWork : IUnitOfWork
     public Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct) =>
         throw new InvalidOperationException("db down");
 }
-
-internal sealed class ListLogger<T> : ILogger<T>
-{
-    private readonly List<string> _lines = [];
-
-    public IReadOnlyList<string> Lines
-    {
-        get { lock (_lines) { return [.. _lines]; } }
-    }
-
-    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-    public bool IsEnabled(LogLevel logLevel) => true;
-
-    public void Log<TState>(
-        LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-        Func<TState, Exception?, string> formatter)
-    {
-        lock (_lines)
-        {
-            _lines.Add(formatter(state, exception));
-            if (exception is not null)
-            {
-                _lines.Add(exception.ToString());
-            }
-        }
-    }
-
-    public string All => string.Join("\n", Lines);
-}

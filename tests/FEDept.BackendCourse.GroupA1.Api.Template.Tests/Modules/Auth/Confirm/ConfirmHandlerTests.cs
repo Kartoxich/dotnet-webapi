@@ -26,12 +26,12 @@ public class ConfirmHandlerTests
 
     private static ConfirmHandler Build(FakeUsers u, FakeChallenges c, FakeUnitOfWork w)
     {
-        var attemptConfirmation = new AttemptConfirmation(u, c, w, NullLogger<AttemptConfirmation>.Instance);
+        var attemptConfirmation = new AttemptConfirmation(u, c, w, new CapturingAudit());
 
         return new ConfirmHandler(
-            new CodeConfirmation(c, attemptConfirmation, Options, NullLogger<CodeConfirmation>.Instance),
-            new TokenConfirmation(c, attemptConfirmation, Options, NullLogger<TokenConfirmation>.Instance),
-            NullLogger<ConfirmHandler>.Instance);
+            new CodeConfirmation(c, attemptConfirmation, Options, new CapturingAudit()),
+            new TokenConfirmation(c, attemptConfirmation, Options, new CapturingAudit()),
+            new CapturingAudit());
     }
 
     [Fact]

@@ -30,7 +30,7 @@ public class ChallengeDeliveryTests
     private static ChallengeDelivery Build(
         FakeChallenges challenges, IEmailSender mail, string method = "otp") =>
         new(challenges, TestMailer.Create(mail), Options, ResendOpts, RegistrationOpts(method),
-            TimeProvider.System, NullLogger<ChallengeDelivery>.Instance);
+            TimeProvider.System, new CapturingAudit());
 
     [Fact]
     public async Task DeliverAsync_Sent_CarriesTheTicketOfTheStoredRow()

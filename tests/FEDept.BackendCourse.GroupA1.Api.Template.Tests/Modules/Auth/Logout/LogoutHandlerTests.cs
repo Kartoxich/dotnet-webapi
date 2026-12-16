@@ -10,24 +10,12 @@ public class LogoutHandlerTests
     [Fact]
     public void Logout_LogsOnlyTheLogoutEvent()
     {
-        var logger = new CapturingLogger();
+        var audit = new CapturingAudit();
 
-        new LogoutHandler(logger).Logout();
+        new LogoutHandler(audit).Logout();
 
-        var entry = Assert.Single(logger.Lines);
-        Assert.Equal(AuthAuditEvents.Logout, entry);
-    }
-
-    private sealed class CapturingLogger : ILogger<LogoutHandler>
-    {
-        public List<string> Lines { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) => Lines.Add(formatter(state, exception));
+        var entry = Assert.Single(audit.Entries);
+        Assert.Equal(AuthAuditEvents.Logout, entry.Event);
+        Assert.Equal(AuditFields.None, entry.Fields);
     }
 }

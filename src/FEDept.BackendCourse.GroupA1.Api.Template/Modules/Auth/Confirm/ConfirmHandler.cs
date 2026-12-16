@@ -5,7 +5,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 public sealed class ConfirmHandler(
     [FromKeyedServices("otp")] IConfirmationStrategy byCode,
     [FromKeyedServices("magic_link")] IConfirmationStrategy byToken,
-    ILogger<ConfirmHandler> logger)
+    IAuthAudit audit)
 {
     public async Task<ConfirmResult> ConfirmAsync(
         Guid? attemptId, string? code, string? token, CancellationToken ct)
@@ -14,7 +14,7 @@ public sealed class ConfirmHandler(
 
         if (errors.Count > 0)
         {
-            logger.LogWarning("{Event}: {Fields}", AuthAuditEvents.ConfirmRejected, string.Join(",", errors.Keys));
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, AuditFields.InvalidFields(errors.Keys));
             return new ConfirmResult.InvalidRequest(errors);
         }
 

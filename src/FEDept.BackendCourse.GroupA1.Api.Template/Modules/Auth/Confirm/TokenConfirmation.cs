@@ -9,7 +9,7 @@ public sealed class TokenConfirmation(
     IChallengeAttempts challenges,
     IAttemptConfirmation attemptConfirmation,
     IOptions<CodeOptions> codeOptions,
-    ILogger<TokenConfirmation> logger) : IConfirmationStrategy
+    IAuthAudit audit) : IConfirmationStrategy
 {
     private readonly CodeOptions _codeOptions = codeOptions.Value;
 
@@ -17,7 +17,7 @@ public sealed class TokenConfirmation(
     {
         if (request.Token is not { } token || ConfirmationToken.Decode(token) is not { } raw)
         {
-            logger.LogWarning("{Event}: malformed token", AuthAuditEvents.ConfirmRejected);
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Reason: "malformed_token"));
             return new ConfirmResult.InvalidCode();
         }
 
@@ -26,7 +26,7 @@ public sealed class TokenConfirmation(
 
         if (attempt is null)
         {
-            logger.LogWarning("{Event}: no live attempt for the token", AuthAuditEvents.ConfirmRejected);
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Reason: "no_live_attempt"));
             return new ConfirmResult.InvalidCode();
         }
 

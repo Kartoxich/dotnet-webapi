@@ -7,7 +7,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Refresh;
 public sealed class RefreshHandler(
     SessionVerifier session,
     ITokenPairIssuer issuer,
-    ILogger<RefreshHandler> logger)
+    IAuthAudit audit)
 {
     public async Task<RefreshResult> RefreshAsync(string? refreshToken, CancellationToken ct)
     {
@@ -16,7 +16,7 @@ public sealed class RefreshHandler(
         switch (verified)
         {
             case SessionResult.Invalid invalid:
-                logger.LogWarning("{Event}: {Reason}", AuthAuditEvents.RefreshRejected, invalid.Reason);
+                audit.Write(LogLevel.Warning, AuthAuditEvents.RefreshRejected, new AuditFields(Reason: invalid.Reason.ToString()));
                 return new RefreshResult.InvalidSession();
 
             case SessionResult.Unavailable unavailable:
@@ -35,7 +35,7 @@ public sealed class RefreshHandler(
         switch (issuer.Issue(userId))
         {
             case TokenIssueResult.Issued issued:
-                logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RefreshSucceeded, userId);
+                audit.Write(LogLevel.Information, AuthAuditEvents.RefreshSucceeded, new AuditFields(UserId: userId));
                 return new RefreshResult.Success(issued.Tokens);
 
             case TokenIssueResult.Failed failed:
@@ -48,7 +48,7 @@ public sealed class RefreshHandler(
 
     private RefreshResult Unavailable(Exception error)
     {
-        logger.LogError(error, "{Event}", AuthAuditEvents.RefreshUnavailable);
+        audit.Write(LogLevel.Error, AuthAuditEvents.RefreshUnavailable, exception: error);
         return new RefreshResult.Unavailable();
     }
 }

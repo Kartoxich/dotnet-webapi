@@ -12,7 +12,7 @@ public sealed class ResendHandler(
     IChallengeDelivery delivery,
     IUnitOfWork unitOfWork,
     IOptions<ResendOptions> resendOptions,
-    ILogger<ResendHandler> logger)
+    IAuthAudit audit)
 {
     private readonly ResendOptions _resendOptions = resendOptions.Value;
 
@@ -20,7 +20,7 @@ public sealed class ResendHandler(
     {
         if (string.IsNullOrWhiteSpace(email))
         {
-            logger.LogWarning("{Event}: {Fields}", AuthAuditEvents.ResendRejected, "email");
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ResendRejected, AuditFields.InvalidFields(["email"]));
             return new ResendResult.InvalidRequest(new Dictionary<string, string[]>
             {
                 ["email"] = ["A value is required."],
@@ -32,7 +32,7 @@ public sealed class ResendHandler(
         Guid? userId = await users.FindPendingIdByEmailAsync(normalized, ct);
         if (userId is null)
         {
-            logger.LogInformation("{Event}: no pending account", AuthAuditEvents.ResendRejected);
+            audit.Write(LogLevel.Information, AuthAuditEvents.ResendRejected, new AuditFields(Reason: "no_pending_account"));
             return new ResendResult.Accepted(null);
         }
 
@@ -54,13 +54,13 @@ public sealed class ResendHandler(
     {
         await unitOfWork.SaveChangesAsync(ct);
 
-        logger.LogInformation("{Event}", AuthAuditEvents.ResendSucceeded);
+        audit.Write(LogLevel.Information, AuthAuditEvents.ResendSucceeded);
         return new ResendResult.Accepted(ticket);
     }
 
     private ResendResult Throttled(Guid userId, TimeSpan retryAfter)
     {
-        logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.ResendThrottled, userId);
+        audit.Write(LogLevel.Information, AuthAuditEvents.ResendThrottled, new AuditFields(UserId: userId));
         return new ResendResult.Throttled(retryAfter);
     }
 }

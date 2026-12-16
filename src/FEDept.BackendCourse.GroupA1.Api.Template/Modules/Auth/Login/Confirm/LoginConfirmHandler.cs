@@ -13,7 +13,7 @@ public sealed class LoginConfirmHandler(
     IOptions<LoginOptions> loginOptions,
     IOptions<CodeOptions> codeOptions,
     TimeProvider time,
-    ILogger<LoginConfirmHandler> logger)
+    IAuthAudit audit)
 {
     private const string Database = "database";
     private const string Signing = "signing";
@@ -26,8 +26,7 @@ public sealed class LoginConfirmHandler(
     {
         if (!LoginConfirmValidator.TryValidate(request, out LoginConfirmInput? input, out var errors))
         {
-            logger.LogWarning(
-                "{Event}: {Fields}", AuthAuditEvents.LoginConfirmRejected, string.Join(",", errors.Keys));
+            audit.Write(LogLevel.Warning, AuthAuditEvents.LoginConfirmRejected, AuditFields.InvalidFields(errors.Keys));
             return new LoginConfirmResult.InvalidRequest(errors);
         }
 
@@ -37,7 +36,7 @@ public sealed class LoginConfirmHandler(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "{Event}: {Cause}", AuthAuditEvents.LoginConfirmUnavailable, Database);
+            audit.Write(LogLevel.Error, AuthAuditEvents.LoginConfirmUnavailable, new AuditFields(Reason: Database), e);
             return new LoginConfirmResult.Unavailable();
         }
     }
@@ -62,8 +61,9 @@ public sealed class LoginConfirmHandler(
 
         if (attempt.IsExpired(now, _ttl))
         {
-            logger.LogWarning(
-                "{Event}: {UserId} {AttemptId}", AuthAuditEvents.LoginConfirmExpired, user.Id, attempt.Id);
+            audit.Write(
+                LogLevel.Warning, AuthAuditEvents.LoginConfirmExpired,
+                new AuditFields(UserId: user.Id, AttemptId: attempt.Id));
             return new LoginConfirmResult.InvalidCode();
         }
 
@@ -72,8 +72,9 @@ public sealed class LoginConfirmHandler(
             attempt.Consume(LoginChallengeConsumedReason.UserInactive, now);
             await unitOfWork.SaveChangesAsync(ct);
 
-            logger.LogWarning(
-                "{Event}: {UserId} {AttemptId}", AuthAuditEvents.LoginConfirmUserInactive, user.Id, attempt.Id);
+            audit.Write(
+                LogLevel.Warning, AuthAuditEvents.LoginConfirmUserInactive,
+                new AuditFields(UserId: user.Id, AttemptId: attempt.Id));
             return new LoginConfirmResult.InvalidCredentials();
         }
 
@@ -93,12 +94,15 @@ public sealed class LoginConfirmHandler(
                 attempt.Consume(LoginChallengeConsumedReason.Confirmed, now);
                 await unitOfWork.SaveChangesAsync(ct);
 
-                logger.LogInformation(
-                    "{Event}: {UserId} {AttemptId}", AuthAuditEvents.LoginConfirmSucceeded, user.Id, attempt.Id);
+                audit.Write(
+                    LogLevel.Information, AuthAuditEvents.LoginConfirmSucceeded,
+                    new AuditFields(UserId: user.Id, AttemptId: attempt.Id));
                 return new LoginConfirmResult.Success(issued.Tokens);
 
             case TokenIssueResult.Failed failed:
-                logger.LogError(failed.Error, "{Event}: {Cause}", AuthAuditEvents.LoginConfirmUnavailable, Signing);
+                audit.Write(
+                    LogLevel.Error, AuthAuditEvents.LoginConfirmUnavailable,
+                    new AuditFields(UserId: user.Id, AttemptId: attempt.Id, Reason: Signing), failed.Error);
                 return new LoginConfirmResult.Unavailable();
 
             default:
@@ -116,28 +120,32 @@ public sealed class LoginConfirmHandler(
 
             if (exhausted)
             {
-                logger.LogWarning(
-                    "{Event}: {UserId} {AttemptId}", AuthAuditEvents.LoginConfirmAttemptsExhausted, userId, attempt.Id);
+                audit.Write(
+                    LogLevel.Warning, AuthAuditEvents.LoginConfirmAttemptsExhausted,
+                    new AuditFields(UserId: userId, AttemptId: attempt.Id));
             }
         }
 
-        logger.LogWarning(
-            "{Event}: {UserId} {AttemptId}", AuthAuditEvents.LoginConfirmCodeMismatch, userId, attempt.Id);
+        audit.Write(
+            LogLevel.Warning, AuthAuditEvents.LoginConfirmCodeMismatch,
+            new AuditFields(UserId: userId, AttemptId: attempt.Id));
 
         return new LoginConfirmResult.InvalidCode();
     }
 
     private LoginConfirmResult Exhausted(Guid userId, Guid attemptId)
     {
-        logger.LogWarning(
-            "{Event}: {UserId} {AttemptId}", AuthAuditEvents.LoginConfirmAttemptsExhausted, userId, attemptId);
+        audit.Write(
+            LogLevel.Warning, AuthAuditEvents.LoginConfirmAttemptsExhausted,
+            new AuditFields(UserId: userId, AttemptId: attemptId));
         return new LoginConfirmResult.AttemptsExhausted();
     }
 
     private LoginConfirmResult Rejected(string reason, Guid attemptId, Guid? userId = null)
     {
-        logger.LogWarning(
-            "{Event}: {Reason} {UserId} {AttemptId}", AuthAuditEvents.LoginConfirmRejected, reason, userId, attemptId);
+        audit.Write(
+            LogLevel.Warning, AuthAuditEvents.LoginConfirmRejected,
+            new AuditFields(UserId: userId, AttemptId: attemptId, Reason: reason));
         return new LoginConfirmResult.InvalidCode();
     }
 }

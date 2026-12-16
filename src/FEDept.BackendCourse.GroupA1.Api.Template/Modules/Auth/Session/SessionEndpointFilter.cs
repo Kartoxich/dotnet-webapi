@@ -5,7 +5,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Session;
 
 public sealed class SessionEndpointFilter(
     SessionVerifier session,
-    ILogger<SessionEndpointFilter> logger) : IEndpointFilter
+    IAuthAudit audit) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
@@ -23,11 +23,11 @@ public sealed class SessionEndpointFilter(
                 return await next(context);
 
             case SessionResult.Invalid invalid:
-                logger.LogWarning("{Event}: {Reason}", AuthAuditEvents.AccessRejected, invalid.Reason);
+                audit.Write(LogLevel.Warning, AuthAuditEvents.AccessRejected, new AuditFields(Reason: invalid.Reason.ToString()));
                 return AuthProblems.InvalidSession();
 
             case SessionResult.Unavailable unavailable:
-                logger.LogError(unavailable.Error, "{Event}", AuthAuditEvents.AccessUnavailable);
+                audit.Write(LogLevel.Error, AuthAuditEvents.AccessUnavailable, exception: unavailable.Error);
                 return AuthProblems.ServiceUnavailable();
 
             default:

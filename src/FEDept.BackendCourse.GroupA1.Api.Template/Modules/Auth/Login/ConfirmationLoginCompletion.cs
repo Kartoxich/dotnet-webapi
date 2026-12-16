@@ -14,7 +14,7 @@ public sealed class ConfirmationLoginCompletion(
     IOptions<CodeOptions> codeOptions,
     IOptions<ResendOptions> resendOptions,
     TimeProvider time,
-    ILogger<ConfirmationLoginCompletion> logger) : ILoginCompletion
+    IAuthAudit audit) : ILoginCompletion
 {
     private readonly LoginOptions _login = loginOptions.Value;
     private readonly TimeSpan _ttl = TimeSpan.FromMinutes(codeOptions.Value.TtlMinutes);
@@ -45,7 +45,7 @@ public sealed class ConfirmationLoginCompletion(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "{Event}", AuthAuditEvents.LoginUnavailable);
+            audit.Write(LogLevel.Error, AuthAuditEvents.LoginUnavailable, new AuditFields(UserId: userId), e);
             return new LoginResult.Unavailable();
         }
 
@@ -58,9 +58,9 @@ public sealed class ConfirmationLoginCompletion(
         var ticket = new ConfirmationTicket(
             issued.Issuance.Method, issued.Issuance.Id, issued.Issuance.ExpiresAt, _ttl, _cooldown);
 
-        logger.LogInformation(
-            "{Event}: {UserId} {Method} {AttemptId}",
-            AuthAuditEvents.LoginChallengeCreated, userId, ticket.Method.ToColumn(), ticket.AttemptId);
+        audit.Write(
+            LogLevel.Information, AuthAuditEvents.LoginChallengeCreated,
+            new AuditFields(UserId: userId, Method: ticket.Method.ToColumn(), AttemptId: ticket.AttemptId));
 
         ConfirmationMessage message = LoginChallengeMessages.Build(issued.Email, issued.Secret, ticket);
 
@@ -105,9 +105,7 @@ public sealed class ConfirmationLoginCompletion(
 
     private LoginResult Throttled(Guid userId, TimeSpan left)
     {
-        logger.LogInformation(
-            "{Event}: {UserId} throttled for {Seconds}s",
-            AuthAuditEvents.LoginThrottled, userId, (int)Math.Ceiling(left.TotalSeconds));
+        audit.Write(LogLevel.Information, AuthAuditEvents.LoginThrottled, new AuditFields(UserId: userId));
         return new LoginResult.Throttled(left);
     }
 }

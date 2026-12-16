@@ -29,13 +29,13 @@ public class ResendHandlerTests
     private static ChallengeDelivery Delivery(
         FakeChallenges c, IEmailSender mail, string method = "otp") =>
         new(c, TestMailer.Create(mail), Options, ResendOpts, RegistrationOpts(method), TimeProvider.System,
-            NullLogger<ChallengeDelivery>.Instance);
+            new CapturingAudit());
 
     private static ResendHandler Build(
         FakeUsers u, FakeChallenges c, IEmailSender? mail = null, FakeUnitOfWork? w = null,
         string method = "otp") =>
         new(u, Delivery(c, mail ?? new FakeEmailSender(), method), w ?? new FakeUnitOfWork(),
-            ResendOpts, NullLogger<ResendHandler>.Instance);
+            ResendOpts, new CapturingAudit());
 
     [Fact]
     public async Task ResendAsync_Issued_MailsExactlyOnceWithSixDigits()

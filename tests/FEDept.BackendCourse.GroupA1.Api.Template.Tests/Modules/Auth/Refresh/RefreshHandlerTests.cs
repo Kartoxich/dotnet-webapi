@@ -14,7 +14,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth.Refresh;
 public class RefreshHandlerTests
 {
     private readonly Guid _userId = Guid.NewGuid();
-    private readonly CapturingLogger _logger = new();
+    private readonly CapturingAudit _logger = new();
 
     private readonly JwtService _jwt = TestJwt.Create(new FakeTimeProvider(DateTimeOffset.UtcNow));
 
@@ -105,32 +105,5 @@ public class RefreshHandlerTests
 
         Assert.DoesNotContain(token, _logger.Text);
         Assert.DoesNotContain(_userId.ToString(), _logger.Text);
-    }
-
-    private sealed class CapturingLogger : ILogger<RefreshHandler>
-    {
-        private readonly List<string> _lines = [];
-
-        public string Text => string.Join("\n", _lines);
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            _lines.Add(formatter(state, exception));
-            if (state is IEnumerable<KeyValuePair<string, object?>> pairs)
-            {
-                _lines.AddRange(pairs.Select(p => $"{p.Key}={p.Value}"));
-            }
-
-            if (exception is not null)
-            {
-                _lines.Add(exception.ToString());
-            }
-        }
     }
 }

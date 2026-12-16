@@ -298,13 +298,13 @@ public class LoginConfirmHandlerTests(WebApplicationFactory<Program> factory)
     {
         User user = await Data.SeedUserAsync();
         var (otpId, otpSecret) = await Data.SeedAttemptAsync(user.Id);
-        var logger = new ListLogger<LoginConfirmHandler>();
+        var audit = new CapturingAudit();
 
-        await ConfirmAsync(Otp(otpId, LoginTestData.WrongCode(otpSecret)), logger: logger);
-        await ConfirmAsync(Otp(otpId, otpSecret), logger: logger);
-        await ConfirmAsync(Otp(otpId, otpSecret), logger: logger);
+        await ConfirmAsync(Otp(otpId, LoginTestData.WrongCode(otpSecret)), audit: audit);
+        await ConfirmAsync(Otp(otpId, otpSecret), audit: audit);
+        await ConfirmAsync(Otp(otpId, otpSecret), audit: audit);
 
-        string all = logger.All;
+        string all = audit.Text;
         Assert.Contains(AuthAuditEvents.LoginConfirmCodeMismatch, all);
         Assert.Contains(AuthAuditEvents.LoginConfirmSucceeded, all);
         Assert.DoesNotContain(otpSecret, all);
@@ -320,7 +320,7 @@ public class LoginConfirmHandlerTests(WebApplicationFactory<Program> factory)
         LoginConfirmRequest request,
         IUnitOfWork? uow = null,
         ITokenPairIssuer? tokens = null,
-        ILogger<LoginConfirmHandler>? logger = null,
+        IAuthAudit? audit = null,
         CancellationToken ct = default)
     {
         await using var scope = factory.Services.CreateAsyncScope();
@@ -331,7 +331,7 @@ public class LoginConfirmHandlerTests(WebApplicationFactory<Program> factory)
             LoginTestData.LoginOptionsFor(),
             LoginTestData.CodeOptionsFor(),
             _time,
-            logger ?? NullLogger<LoginConfirmHandler>.Instance);
+            audit ?? new CapturingAudit());
 
         return await handler.ConfirmAsync(request, ct);
     }

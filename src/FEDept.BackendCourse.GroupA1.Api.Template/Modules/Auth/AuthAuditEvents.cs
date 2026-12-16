@@ -47,4 +47,6 @@ public static class AuthAuditEvents
 
     public const string AccessRejected = "auth.access.rejected";
     public const string AccessUnavailable = "auth.access.unavailable";
+
+    public const string RateLimited = "auth.rate_limited";
 }

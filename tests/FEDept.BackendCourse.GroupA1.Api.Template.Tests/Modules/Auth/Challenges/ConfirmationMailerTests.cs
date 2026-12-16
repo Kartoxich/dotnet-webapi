@@ -40,7 +40,7 @@ public class ConfirmationMailerTests
     [Fact]
     public async Task TrySendAsync_Cancellation_IsNotSwallowed()
     {
-        var mailer = new ConfirmationMailer(new CancelledEmailSender(), NullLogger<ConfirmationMailer>.Instance);
+        var mailer = new ConfirmationMailer(new CancelledEmailSender(), new CapturingAudit());
 
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
             mailer.TrySendAsync(Guid.NewGuid(), Message, default));

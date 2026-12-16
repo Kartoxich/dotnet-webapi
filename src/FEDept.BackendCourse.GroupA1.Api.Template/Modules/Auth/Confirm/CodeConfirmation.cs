@@ -8,7 +8,7 @@ public sealed class CodeConfirmation(
     IChallengeAttempts challenges,
     IAttemptConfirmation attemptConfirmation,
     IOptions<CodeOptions> codeOptions,
-    ILogger<CodeConfirmation> logger) : IConfirmationStrategy
+    IAuthAudit audit) : IConfirmationStrategy
 {
     private readonly CodeOptions _codeOptions = codeOptions.Value;
 
@@ -16,20 +16,22 @@ public sealed class CodeConfirmation(
     {
         if (request.AttemptId is not { } attemptId)
         {
-            logger.LogWarning("{Event}: code request without an attempt id", AuthAuditEvents.ConfirmRejected);
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Reason: "missing_attempt_id"));
             return new ConfirmResult.InvalidCode();
         }
 
         AttemptInfo? attempt = await challenges.FindLiveAsync(attemptId, ct);
         if (attempt is null)
         {
-            logger.LogWarning("{Event}: no live attempt for the id", AuthAuditEvents.ConfirmRejected);
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected,
+                new AuditFields(AttemptId: attemptId, Reason: "no_live_attempt"));
             return new ConfirmResult.InvalidCode();
         }
 
         if (attempt.Attempts >= _codeOptions.MaxAttempts)
         {
-            logger.LogWarning("{Event}", AuthAuditEvents.ConfirmAttemptsExhausted);
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmAttemptsExhausted,
+                new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id));
             return new ConfirmResult.AttemptsExhausted();
         }
 
@@ -46,17 +48,20 @@ public sealed class CodeConfirmation(
     {
         if (!await challenges.RegisterWrongAttemptAsync(attempt.Id, _codeOptions.MaxAttempts, ct))
         {
-            logger.LogWarning("{Event}: attempt charge lost", AuthAuditEvents.ConfirmCodeMismatch);
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmCodeMismatch,
+                new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "charge_lost"));
             return new ConfirmResult.InvalidCode();
         }
 
         if (attempt.Attempts + 1 >= _codeOptions.MaxAttempts)
         {
-            logger.LogWarning("{Event}: attempt limit reached, challenge consumed", AuthAuditEvents.ConfirmAttemptsExhausted);
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmAttemptsExhausted,
+                new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "limit_reached"));
             return new ConfirmResult.AttemptsExhausted();
         }
 
-        logger.LogWarning("{Event}", AuthAuditEvents.ConfirmCodeMismatch);
+        audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmCodeMismatch,
+            new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id));
         return new ConfirmResult.InvalidCode();
     }
 }

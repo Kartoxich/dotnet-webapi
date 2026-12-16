@@ -14,7 +14,7 @@ public sealed class LoginResendHandler(
     IOptions<CodeOptions> codeOptions,
     IOptions<ResendOptions> resendOptions,
     TimeProvider time,
-    ILogger<LoginResendHandler> logger)
+    IAuthAudit audit)
 {
     private readonly byte[] _key = loginOptions.Value.KeyBytes;
     private readonly TimeSpan _ttl = TimeSpan.FromMinutes(codeOptions.Value.TtlMinutes);
@@ -29,7 +29,7 @@ public sealed class LoginResendHandler(
         var attemptIdError = AttemptIdValidator.Validate(request.AttemptId);
         if (attemptIdError is not null)
         {
-            logger.LogWarning("{Event}: {Fields}", AuthAuditEvents.LoginResendRejected, "attemptId");
+            audit.Write(LogLevel.Warning, AuthAuditEvents.LoginResendRejected, AuditFields.InvalidFields(["attemptId"]));
             return new LoginResendResult.InvalidRequest(
                 new Dictionary<string, string[]> { ["attemptId"] = [attemptIdError] });
         }
@@ -42,7 +42,7 @@ public sealed class LoginResendHandler(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "{Event}", AuthAuditEvents.LoginResendUnavailable);
+            audit.Write(LogLevel.Error, AuthAuditEvents.LoginResendUnavailable, new AuditFields(AttemptId: request.AttemptId), e);
             return new LoginResendResult.Unavailable();
         }
 
@@ -59,9 +59,9 @@ public sealed class LoginResendHandler(
             return new LoginResendResult.MailFailed(fresh.Ticket);
         }
 
-        logger.LogInformation(
-            "{Event}: {UserId} {AttemptId}",
-            AuthAuditEvents.LoginResendSucceeded, fresh.UserId, fresh.Ticket.AttemptId);
+        audit.Write(
+            LogLevel.Information, AuthAuditEvents.LoginResendSucceeded,
+            new AuditFields(UserId: fresh.UserId, AttemptId: fresh.Ticket.AttemptId));
         return new LoginResendResult.Accepted(fresh.Ticket);
     }
 
@@ -93,8 +93,9 @@ public sealed class LoginResendHandler(
         TimeSpan left = attempt.PauseLeft(now, _cooldown);
         if (left > TimeSpan.Zero)
         {
-            logger.LogInformation(
-                "{Event}: {UserId} {AttemptId}", AuthAuditEvents.LoginResendThrottled, user.Id, attempt.Id);
+            audit.Write(
+                LogLevel.Information, AuthAuditEvents.LoginResendThrottled,
+                new AuditFields(UserId: user.Id, AttemptId: attempt.Id));
             return Early(new LoginResendResult.Throttled(left));
         }
 
@@ -110,8 +111,9 @@ public sealed class LoginResendHandler(
 
     private LoginResendResult Rejected(string reason, Guid attemptId, Guid? userId = null)
     {
-        logger.LogWarning(
-            "{Event}: {Reason} {UserId} {AttemptId}", AuthAuditEvents.LoginResendRejected, reason, userId, attemptId);
+        audit.Write(
+            LogLevel.Warning, AuthAuditEvents.LoginResendRejected,
+            new AuditFields(UserId: userId, AttemptId: attemptId, Reason: reason));
         return new LoginResendResult.InvalidAttempt();
     }
 }

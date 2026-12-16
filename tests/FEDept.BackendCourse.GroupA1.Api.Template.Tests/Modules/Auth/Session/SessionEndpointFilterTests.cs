@@ -112,11 +112,11 @@ public class SessionEndpointFilterTests
     public async Task Logs_RejectionAndOutage_WithoutTokenOrUserId()
     {
         string token = _jwt.IssueAccess(_userId);
-        var rejectedLog = new CapturingLogger();
-        var outageLog = new CapturingLogger();
+        var rejectedLog = new CapturingAudit();
+        var outageLog = new CapturingAudit();
 
-        await Run(token, new FakeStatuses(UserStatus.Pending), logger: rejectedLog);
-        await Run(token, new FakeStatuses(new InvalidOperationException("db down")), logger: outageLog);
+        await Run(token, new FakeStatuses(UserStatus.Pending), audit: rejectedLog);
+        await Run(token, new FakeStatuses(new InvalidOperationException("db down")), audit: outageLog);
 
         Assert.Contains(AuthAuditEvents.AccessRejected, rejectedLog.Text);
         Assert.Contains(AuthAuditEvents.AccessUnavailable, outageLog.Text);
@@ -135,6 +135,7 @@ public class SessionEndpointFilterTests
         builder.Services
             .AddSingleton<IJwtService>(_jwt)
             .AddSingleton<IUserStatusRepository>(new FakeStatuses(UserStatus.Active))
+            .AddSingleton<IAuthAudit>(new CapturingAudit())
             .AddScoped<SessionVerifier>();
         await using var app = builder.Build();
         app.MapGet("/guarded", (HttpContext http) => http.User.FindFirst("sub")!.Value).RequireSession();
@@ -155,7 +156,7 @@ public class SessionEndpointFilterTests
         string? cookie,
         IUserStatusRepository users,
         Action<HttpContext>? configure = null,
-        ILogger<SessionEndpointFilter>? logger = null)
+        IAuthAudit? audit = null)
     {
         var http = new DefaultHttpContext
         {
@@ -169,7 +170,7 @@ public class SessionEndpointFilterTests
         configure?.Invoke(http);
 
         var filter = new SessionEndpointFilter(
-            new SessionVerifier(_jwt, users), logger ?? NullLogger<SessionEndpointFilter>.Instance);
+            new SessionVerifier(_jwt, users), audit ?? new CapturingAudit());
         bool nextCalled = false;
 
         object? result = await filter.InvokeAsync(
@@ -200,19 +201,4 @@ public class SessionEndpointFilterTests
     }
 
     private sealed record FilterRun(HttpContext Http, object? Result, bool NextCalled);
-
-    private sealed class CapturingLogger : ILogger<SessionEndpointFilter>
-    {
-        private readonly List<string> _lines = [];
-
-        public string Text => string.Join("\n", _lines);
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) =>
-            _lines.Add(formatter(state, exception) + exception);
-    }
 }

@@ -66,6 +66,9 @@ public static class AuthRateLimiting
                     ? known
                     : Rejections[RegisterPolicyName];
 
+                context.HttpContext.RequestServices.GetRequiredService<IAuthAudit>().Write(
+                    LogLevel.Warning, AuthAuditEvents.RateLimited, new AuditFields(Reason: policy ?? RegisterPolicyName));
+
                 var response = context.HttpContext.Response;
                 response.StatusCode = StatusCodes.Status429TooManyRequests;
 

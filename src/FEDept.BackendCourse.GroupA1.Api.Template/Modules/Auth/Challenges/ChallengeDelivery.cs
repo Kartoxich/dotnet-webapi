@@ -13,7 +13,7 @@ public sealed class ChallengeDelivery(
     IOptions<ResendOptions> resendOptions,
     IOptions<RegistrationOptions> registrationOptions,
     TimeProvider time,
-    ILogger<ChallengeDelivery> logger) : IChallengeDelivery
+    IAuthAudit audit) : IChallengeDelivery
 {
     private readonly CodeOptions _codeOptions = codeOptions.Value;
     private readonly ResendOptions _resendOptions = resendOptions.Value;
@@ -33,9 +33,7 @@ public sealed class ChallengeDelivery(
 
         if (issued.Outcome == CodeIssue.Throttled)
         {
-            logger.LogInformation(
-                "{Event}: {UserId} throttled for {Seconds}s",
-                AuthAuditEvents.ConfirmationThrottled, userId, (int)resendAfter.TotalSeconds);
+            audit.Write(LogLevel.Information, AuthAuditEvents.ConfirmationThrottled, new AuditFields(UserId: userId));
             return new ChallengeDeliveryResult.Throttled(resendAfter);
         }
 

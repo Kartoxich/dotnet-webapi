@@ -14,7 +14,7 @@ public sealed class RegisterHandler(
     IPasswordHasher hasher,
     IUnitOfWork unitOfWork,
     IOptions<RegistrationOptions> registrationOptions,
-    ILogger<RegisterHandler> logger)
+    IAuthAudit audit)
 {
     private readonly RegistrationOptions _registrationOptions = registrationOptions.Value;
 
@@ -26,7 +26,7 @@ public sealed class RegisterHandler(
 
         if (errors.Count > 0)
         {
-            logger.LogWarning("{Event}: {Fields}", AuthAuditEvents.RegisterRejected, string.Join(",", errors.Keys));
+            audit.Write(LogLevel.Warning, AuthAuditEvents.RegisterRejected, AuditFields.InvalidFields(errors.Keys));
             return new RegisterResult.InvalidRequest(errors);
         }
 
@@ -40,7 +40,7 @@ public sealed class RegisterHandler(
         if (user.IsActive)
         {
             await unitOfWork.SaveOrThrowEmailTakenAsync(ct);
-            logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, user.Id);
+            audit.Write(LogLevel.Information, AuthAuditEvents.RegisterSucceeded, new AuditFields(UserId: user.Id));
             return new RegisterResult.Created(user.Id, normalized);
         }
 
@@ -58,13 +58,13 @@ public sealed class RegisterHandler(
 
     private RegisterResult Pending(Guid userId, ConfirmationTicket ticket)
     {
-        logger.LogInformation("{Event}: {UserId}", AuthAuditEvents.RegisterSucceeded, userId);
+        audit.Write(LogLevel.Information, AuthAuditEvents.RegisterSucceeded, new AuditFields(UserId: userId));
         return new RegisterResult.Pending(ticket);
     }
 
     private EmailAlreadyTakenException EmailTaken()
     {
-        logger.LogWarning("{Event}", AuthAuditEvents.RegisterEmailTaken);
+        audit.Write(LogLevel.Warning, AuthAuditEvents.RegisterEmailTaken);
         return new EmailAlreadyTakenException();
     }
 

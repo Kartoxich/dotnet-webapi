@@ -7,5 +7,5 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
 internal static class TestMailer
 {
     public static ConfirmationMailer Create(IEmailSender sender) =>
-        new(sender, NullLogger<ConfirmationMailer>.Instance);
+        new(sender, new CapturingAudit());
 }

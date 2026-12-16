@@ -160,7 +160,7 @@ public class ConfirmationLoginCompletionTests(WebApplicationFactory<Program> fac
         await using var scope = factory.Services.CreateAsyncScope();
 
         var completion = Create(
-            scope, new ThrowingUnitOfWork(), _sender, "otp", NullLogger<ConfirmationLoginCompletion>.Instance);
+            scope, new ThrowingUnitOfWork(), _sender, "otp", new CapturingAudit());
         LoginResult result = await completion.CompleteAsync(user.Id, default);
 
         Assert.IsType<LoginResult.Unavailable>(result);
@@ -173,12 +173,12 @@ public class ConfirmationLoginCompletionTests(WebApplicationFactory<Program> fac
     public async Task Logs_NeverContainTheSecretOrTheEmail()
     {
         User user = await SeedUserAsync();
-        var logger = new ListLogger();
+        var audit = new CapturingAudit();
 
-        await CompleteAsync(user.Id, logger: logger);
+        await CompleteAsync(user.Id, audit: audit);
 
-        Assert.NotEmpty(logger.Lines);
-        string all = string.Join("\n", logger.Lines);
+        Assert.NotEmpty(audit.Lines);
+        string all = audit.Text;
         Assert.DoesNotContain(_sender.Sent[0].Secret, all);
         Assert.DoesNotContain(user.Email, all);
         Assert.Contains(AuthAuditEvents.LoginChallengeCreated, all);
@@ -187,18 +187,18 @@ public class ConfirmationLoginCompletionTests(WebApplicationFactory<Program> fac
     // ---- helpers -------------------------------------------------------------------------
 
     private async Task<LoginResult> CompleteAsync(
-        Guid userId, string method = "otp", IEmailSender? sender = null, ILogger<ConfirmationLoginCompletion>? logger = null)
+        Guid userId, string method = "otp", IEmailSender? sender = null, IAuthAudit? audit = null)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var completion = Create(
             scope, scope.ServiceProvider.GetRequiredService<IUnitOfWork>(),
-            sender ?? _sender, method, logger ?? NullLogger<ConfirmationLoginCompletion>.Instance);
+            sender ?? _sender, method, audit ?? new CapturingAudit());
         return await completion.CompleteAsync(userId, default);
     }
 
     private ConfirmationLoginCompletion Create(
         AsyncServiceScope scope, IUnitOfWork uow, IEmailSender sender, string method,
-        ILogger<ConfirmationLoginCompletion> logger) =>
+        IAuthAudit audit) =>
         new(
             scope.ServiceProvider.GetRequiredService<ILoginChallenges>(),
             uow,
@@ -215,7 +215,7 @@ public class ConfirmationLoginCompletionTests(WebApplicationFactory<Program> fac
             Options.Create(new CodeOptions { MaxAttempts = 5, PerMinute = 10, TtlMinutes = 10, Key = LoginKey + "x" }),
             Options.Create(new ResendOptions { CooldownSeconds = 60, PerMinute = 10 }),
             _time,
-            logger);
+            audit);
 
     private async Task<User> SeedUserAsync(bool requireConfirmation = false)
     {
@@ -240,25 +240,5 @@ public class ConfirmationLoginCompletionTests(WebApplicationFactory<Program> fac
 
         public Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct)
             => throw new InvalidOperationException("db down");
-    }
-
-    private sealed class ListLogger : ILogger<ConfirmationLoginCompletion>
-    {
-        public List<string> Lines { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            Lines.Add(formatter(state, exception));
-            if (exception is not null)
-            {
-                Lines.Add(exception.ToString());
-            }
-        }
     }
 }

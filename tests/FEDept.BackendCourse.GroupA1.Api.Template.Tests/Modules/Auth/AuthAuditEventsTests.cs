@@ -16,7 +16,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
 public class AuthAuditEventsTests
 {
     private static readonly Type[] HandlerTypes =
-        [typeof(RegisterHandler), typeof(ConfirmHandler), typeof(ResendHandler), typeof(LoginHandler), typeof(LoginConfirmHandler), typeof(LoginResendHandler), typeof(DirectLoginCompletion), typeof(ConfirmationMailer), typeof(RefreshHandler), typeof(LogoutHandler), typeof(SessionEndpointFilter), typeof(ChallengeDelivery)];
+        [typeof(RegisterHandler), typeof(ConfirmHandler), typeof(ResendHandler), typeof(LoginHandler), typeof(LoginConfirmHandler), typeof(LoginResendHandler), typeof(DirectLoginCompletion), typeof(ConfirmationMailer), typeof(RefreshHandler), typeof(LogoutHandler), typeof(SessionEndpointFilter), typeof(ChallengeDelivery), typeof(AuthRateLimiting)];
 
     private static string[] Values() =>
         typeof(AuthAuditEvents)
@@ -56,8 +56,8 @@ public class AuthAuditEventsTests
     private static IEnumerable<string> SourceFiles(Type type)
     {
         // Namespace below Modules.Auth maps to folders: ...Auth.Login.Confirm -> Modules/Auth/Login/Confirm.
-        const string authNamespace = "FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.";
-        var relative = type.Namespace![authNamespace.Length..].Split('.');
+        const string authNamespace = "FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth";
+        var relative = type.Namespace![authNamespace.Length..].Split('.', StringSplitOptions.RemoveEmptyEntries);
 
         var folder = Path.Combine(
             [RepositoryRoot(), "src", "FEDept.BackendCourse.GroupA1.Api.Template", "Modules", "Auth", .. relative]);

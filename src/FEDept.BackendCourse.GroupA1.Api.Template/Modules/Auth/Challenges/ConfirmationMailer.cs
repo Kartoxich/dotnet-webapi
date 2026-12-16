@@ -3,7 +3,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 
-public sealed class ConfirmationMailer(IEmailSender emailSender, ILogger<ConfirmationMailer> logger)
+public sealed class ConfirmationMailer(IEmailSender emailSender, IAuthAudit audit)
     : IConfirmationMailer
 {
     public async Task<bool> TrySendAsync(Guid userId, ConfirmationMessage message, CancellationToken ct)
@@ -14,15 +14,20 @@ public sealed class ConfirmationMailer(IEmailSender emailSender, ILogger<Confirm
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogError(
-                ex, "{Event}: {UserId} {Purpose} {AttemptId}",
-                AuthAuditEvents.ConfirmationMailFailed, userId, message.Purpose, message.Ticket.AttemptId);
+            audit.Write(
+                LogLevel.Error, AuthAuditEvents.ConfirmationMailFailed,
+                new AuditFields(
+                    UserId: userId, Method: message.Method.ToColumn(), AttemptId: message.Ticket.AttemptId,
+                    Reason: message.Purpose.ToString()),
+                ex);
             return false;
         }
 
-        logger.LogInformation(
-            "{Event}: {Method} {Purpose} to {UserId} {AttemptId}",
-            AuthAuditEvents.ConfirmationSent, message.Method.ToColumn(), message.Purpose, userId, message.Ticket.AttemptId);
+        audit.Write(
+            LogLevel.Information, AuthAuditEvents.ConfirmationSent,
+            new AuditFields(
+                UserId: userId, Method: message.Method.ToColumn(), AttemptId: message.Ticket.AttemptId,
+                Reason: message.Purpose.ToString()));
         return true;
     }
 }

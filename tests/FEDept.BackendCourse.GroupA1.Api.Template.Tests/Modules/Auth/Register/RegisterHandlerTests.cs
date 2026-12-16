@@ -45,7 +45,7 @@ public class RegisterHandlerTests
         return new RegisterHandler(
             u, BuildPending(mail, c, w, requireConfirmation, method),
             new FakePasswordHasher(), w,
-            RegistrationOpts(requireConfirmation, method), NullLogger<RegisterHandler>.Instance);
+            RegistrationOpts(requireConfirmation, method), new CapturingAudit());
     }
 
     private static PendingRegistration BuildPending(
@@ -55,7 +55,7 @@ public class RegisterHandlerTests
         bool requireConfirmation = true,
         string method = "otp") =>
         new(new ChallengeDelivery(c ?? new FakeChallenges(), TestMailer.Create(mail), Options, ResendOpts,
-                RegistrationOpts(requireConfirmation, method), TimeProvider.System, NullLogger<ChallengeDelivery>.Instance),
+                RegistrationOpts(requireConfirmation, method), TimeProvider.System, new CapturingAudit()),
             w ?? new FakeUnitOfWork());
 
     [Fact]
