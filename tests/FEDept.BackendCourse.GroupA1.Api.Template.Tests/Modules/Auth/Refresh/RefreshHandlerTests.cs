@@ -58,7 +58,10 @@ public class RefreshHandlerTests
     [Theory]
     [InlineData(null)]
     [InlineData(UserStatus.Pending)]
-    public async Task UnknownOrPendingUser_IsTheSameInvalidSessionAsABadToken(UserStatus? status)
+    [InlineData(UserStatus.Blocked)]
+    [InlineData(UserStatus.Deleting)]
+    [InlineData(UserStatus.Deleted)]
+    public async Task UnknownOrInactiveUser_IsTheSameInvalidSessionAsABadToken(UserStatus? status)
     {
         var bad = await Create(new FakeStatuses(UserStatus.Active)).RefreshAsync("garbage", CancellationToken.None);
 

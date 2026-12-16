@@ -1,3 +1,4 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
@@ -50,5 +51,46 @@ public class ConfirmationMailerTests
     {
         public Task SendConfirmationAsync(ConfirmationMessage message, CancellationToken ct) =>
             throw new OperationCanceledException();
+    }
+
+    [Fact]
+    public async Task TrySendAsync_Accepted_LogsOnlyIdsMethodAndPurpose()
+    {
+        var audit = new CapturingAudit();
+        Guid userId = Guid.NewGuid();
+
+        await new ConfirmationMailer(new FakeEmailSender(), audit).TrySendAsync(userId, Message, default);
+
+        var entry = Assert.Single(audit.Entries);
+        Assert.Equal(AuthAuditEvents.ConfirmationSent, entry.Event);
+        Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Information, entry.Level);
+        Assert.Equal(userId.ToString(), entry.Fields.UserId?.Value);
+        Assert.Equal("otp", entry.Fields.Method);
+        Assert.Equal(Message.Ticket.AttemptId, entry.Fields.AttemptId);
+        Assert.Equal("Login", entry.Fields.Reason);
+        Assert.Null(entry.Exception);
+        AssertNoSecrets(audit);
+    }
+
+    [Fact]
+    public async Task TrySendAsync_MailServerFails_LogsAnErrorWithTheExceptionAndNoSecrets()
+    {
+        var audit = new CapturingAudit();
+
+        await new ConfirmationMailer(new BrokenEmailSender(), audit)
+            .TrySendAsync(Guid.NewGuid(), Message, default);
+
+        var entry = Assert.Single(audit.Entries);
+        Assert.Equal(AuthAuditEvents.ConfirmationMailFailed, entry.Event);
+        Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Error, entry.Level);
+        Assert.IsType<InvalidOperationException>(entry.Exception);
+        Assert.Equal(Message.Ticket.AttemptId, entry.Fields.AttemptId);
+        AssertNoSecrets(audit);
+    }
+
+    private static void AssertNoSecrets(CapturingAudit audit)
+    {
+        Assert.DoesNotContain(Message.Secret, audit.Text);
+        Assert.DoesNotContain(Message.Email, audit.Text);
     }
 }

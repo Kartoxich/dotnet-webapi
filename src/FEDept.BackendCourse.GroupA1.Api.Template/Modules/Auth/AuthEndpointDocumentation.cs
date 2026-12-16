@@ -1,5 +1,6 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Csrf;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using Microsoft.OpenApi;
 
@@ -15,6 +16,7 @@ public static class AuthEndpointDocumentation
         this RouteHandlerBuilder builder) =>
         builder
             .WithTags(AuthTag)
+            .WithCsrfResponse()
             .WithName("Register")
             .WithSummary("Register a guest account")
             .WithDescription(
@@ -33,6 +35,7 @@ public static class AuthEndpointDocumentation
         this RouteHandlerBuilder builder) =>
         builder
             .WithTags(AuthTag)
+            .WithCsrfResponse()
             .WithName("ConfirmRegistration")
             .WithSummary("Confirm a pending registration")
             .WithDescription(
@@ -48,6 +51,7 @@ public static class AuthEndpointDocumentation
         this RouteHandlerBuilder builder) =>
         builder
             .WithTags(AuthTag)
+            .WithCsrfResponse()
             .WithName("ResendConfirmation")
             .WithSummary("Send the confirmation email again")
             .WithDescription(
@@ -65,6 +69,7 @@ public static class AuthEndpointDocumentation
         this RouteHandlerBuilder builder) =>
         builder
             .WithTags(AuthTag)
+            .WithCsrfResponse()
             .WithName("Login")
             .WithSummary("Log in with email and password")
             .WithDescription(
@@ -84,12 +89,18 @@ public static class AuthEndpointDocumentation
             .Produces<ProblemDocument>(StatusCodes.Status401Unauthorized)
             .Produces<ProblemDocument>(StatusCodes.Status429TooManyRequests)
             .Produces<ProblemDocument>(StatusCodes.Status503ServiceUnavailable)
-            .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema);
+            .WithProblemSchema(StatusCodes.Status400BadRequest, ValidationProblemSchema)
+            .WithResponseDescription(
+                StatusCodes.Status429TooManyRequests,
+                "Two sources, both with Retry-After: the per-IP login rate limit " +
+                "(urn:fedept:auth:login-rate-limit), or too many failed sign-ins for this email from this IP " +
+                "(urn:fedept:auth:login-failure-limit). Tell them apart by the problem type.");
 
     public static RouteHandlerBuilder WithLoginConfirmDocumentation(
         this RouteHandlerBuilder builder) =>
         builder
             .WithTags(AuthTag)
+            .WithCsrfResponse()
             .WithName("ConfirmLogin")
             .WithSummary("Finish a login with the emailed code or link")
             .WithDescription(
@@ -108,6 +119,7 @@ public static class AuthEndpointDocumentation
         this RouteHandlerBuilder builder) =>
         builder
             .WithTags(AuthTag)
+            .WithCsrfResponse()
             .WithName("ResendLoginConfirmation")
             .WithSummary("Send the sign-in code or link again")
             .WithDescription(
@@ -125,6 +137,7 @@ public static class AuthEndpointDocumentation
         this RouteHandlerBuilder builder) =>
         builder
             .WithTags(AuthTag)
+            .WithCsrfResponse()
             .WithName("Refresh")
             .WithSummary("Get a new token pair from the refresh cookie")
             .WithDescription(
@@ -141,12 +154,51 @@ public static class AuthEndpointDocumentation
         this RouteHandlerBuilder builder) =>
         builder
             .WithTags(AuthTag)
+            .WithCsrfResponse()
             .WithName("Logout")
             .WithSummary("Log out by clearing both auth cookies")
             .WithDescription(
                 "Always answers 204 and clears access_token and refresh_token, even when " +
                 "they are missing or invalid. Tokens already issued stay valid until they expire.")
             .Produces(StatusCodes.Status204NoContent);
+
+    private static RouteHandlerBuilder WithCsrfResponse(this RouteHandlerBuilder builder) =>
+        builder
+            .Produces<ProblemDocument>(StatusCodes.Status403Forbidden)
+            .WithResponseDescription(
+                StatusCodes.Status403Forbidden,
+                "CSRF check failed (urn:fedept:auth:csrf-rejected): the Origin is not allowed, or in " +
+                "cross-origin mode the X-CSRF-Protection header is not 1.")
+            .AddOpenApiOperationTransformer((operation, _, _) =>
+            {
+                operation.Parameters ??= [];
+                operation.Parameters.Add(new OpenApiParameter
+                {
+                    Name = CsrfMiddleware.HeaderName,
+                    In = ParameterLocation.Header,
+                    Required = false,
+                    Description = "Must be 1 when the API is configured for a trusted cross-origin frontend " +
+                                  "(Cors:TrustedOrigin); ignored in same-origin mode.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                return Task.CompletedTask;
+            });
+
+    private static RouteHandlerBuilder WithResponseDescription(
+        this RouteHandlerBuilder builder,
+        int statusCode,
+        string description) =>
+        builder.AddOpenApiOperationTransformer((operation, _, _) =>
+        {
+            if (operation.Responses is not null &&
+                operation.Responses.TryGetValue(statusCode.ToString(), out var response) &&
+                response is OpenApiResponse concrete)
+            {
+                concrete.Description = description;
+            }
+
+            return Task.CompletedTask;
+        });
 
     private static RouteHandlerBuilder WithProblemSchema(
         this RouteHandlerBuilder builder,

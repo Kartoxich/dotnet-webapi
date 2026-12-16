@@ -101,10 +101,27 @@ public class SessionVerifierTests
         Assert.Equal(new SessionResult.Invalid(TokenFailure.UserInactive), result);
     }
 
-    [Fact]
-    public async Task PendingUserWithValidToken_IsInvalidUserInactive()
+    [Theory]
+    [InlineData(UserStatus.Pending)]
+    [InlineData(UserStatus.Blocked)]
+    [InlineData(UserStatus.Deleting)]
+    [InlineData(UserStatus.Deleted)]
+    public async Task NotActiveUserWithValidAccessToken_IsInvalidUserInactive(UserStatus status)
     {
-        var result = await Create(new FakeStatuses(UserStatus.Pending))
+        var result = await Create(new FakeStatuses(status))
+            .VerifyAccessAsync(_jwt.IssueAccess(_userId), CancellationToken.None);
+
+        Assert.Equal(new SessionResult.Invalid(TokenFailure.UserInactive), result);
+    }
+
+    [Theory]
+    [InlineData(UserStatus.Pending)]
+    [InlineData(UserStatus.Blocked)]
+    [InlineData(UserStatus.Deleting)]
+    [InlineData(UserStatus.Deleted)]
+    public async Task NotActiveUserWithValidRefreshToken_IsInvalidUserInactive(UserStatus status)
+    {
+        var result = await Create(new FakeStatuses(status))
             .VerifyRefreshAsync(_jwt.IssueRefresh(_userId), CancellationToken.None);
 
         Assert.Equal(new SessionResult.Invalid(TokenFailure.UserInactive), result);

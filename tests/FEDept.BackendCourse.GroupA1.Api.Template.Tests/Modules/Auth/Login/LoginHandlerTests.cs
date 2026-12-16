@@ -72,10 +72,14 @@ public sealed class LoginHandlerTests : IDisposable
         Assert.Equal(1, _hasher.VerifyCalls);
     }
 
-    [Fact]
-    public async Task PendingUserWithRightPassword_ReturnsTheSameResultAsAWrongPassword()
+    [Theory]
+    [InlineData(UserStatus.Pending)]
+    [InlineData(UserStatus.Blocked)]
+    [InlineData(UserStatus.Deleting)]
+    [InlineData(UserStatus.Deleted)]
+    public async Task InactiveUserWithRightPassword_ReturnsTheSameResultAsAWrongPassword(UserStatus status)
     {
-        var pending = await Create(new FakeCredentials(UserWith(UserStatus.Pending)))
+        var pending = await Create(new FakeCredentials(UserWith(status)))
             .LoginAsync(Email, Password, Ip, CancellationToken.None);
         var wrong = await Create(new FakeCredentials(UserWith()))
             .LoginAsync(Email, "wrong password", Ip, CancellationToken.None);

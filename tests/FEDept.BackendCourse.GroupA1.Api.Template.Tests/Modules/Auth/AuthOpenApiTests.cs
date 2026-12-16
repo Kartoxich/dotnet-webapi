@@ -31,7 +31,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
         JsonElement operation = Path(await DocumentAsync(), "/auth/register");
 
         Assert.Equal(
-            ["201", "202", "400", "409", "429", "503"],
+            ["201", "202", "400", "403", "409", "429", "503"],
             Statuses(operation));
     }
 
@@ -40,7 +40,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/register/confirm");
 
-        Assert.Equal(["200", "400", "429"], Statuses(operation));
+        Assert.Equal(["200", "400", "403", "429"], Statuses(operation));
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/register/resend");
 
-        Assert.Equal(["202", "400", "429", "503"], Statuses(operation));
+        Assert.Equal(["202", "400", "403", "429", "503"], Statuses(operation));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/login");
 
-        Assert.Equal(["202", "204", "400", "401", "429", "503"], Statuses(operation));
+        Assert.Equal(["202", "204", "400", "401", "403", "429", "503"], Statuses(operation));
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/login/confirm");
 
-        Assert.Equal(["204", "400", "401", "429", "503"], Statuses(operation));
+        Assert.Equal(["204", "400", "401", "403", "429", "503"], Statuses(operation));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/login/resend");
 
-        Assert.Equal(["202", "400", "429", "503"], Statuses(operation));
+        Assert.Equal(["202", "400", "403", "429", "503"], Statuses(operation));
     }
 
     [Fact]
@@ -80,15 +80,15 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/refresh");
 
-        Assert.Equal(["204", "401", "429", "503"], Statuses(operation));
+        Assert.Equal(["204", "401", "403", "429", "503"], Statuses(operation));
     }
 
     [Fact]
-    public async Task Logout_DocumentsOnlyNoContent()
+    public async Task Logout_DocumentsNoContentAndCsrfRejection()
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/logout");
 
-        Assert.Equal(["204"], Statuses(operation));
+        Assert.Equal(["204", "403"], Statuses(operation));
     }
 
     [Fact]
@@ -126,5 +126,64 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
         var text = document.GetRawText();
 
         Assert.DoesNotContain("\"secret\"", text);
+    }
+
+    private static readonly string[] PostPaths =
+    [
+        "/auth/register", "/auth/register/confirm", "/auth/register/resend", "/auth/login",
+        "/auth/login/confirm", "/auth/login/resend", "/auth/refresh", "/auth/logout",
+    ];
+
+    [Fact]
+    public async Task EveryPost_Documents403WithAProblemDocumentAndTheCsrfHeader()
+    {
+        JsonElement document = await DocumentAsync();
+
+        foreach (var path in PostPaths)
+        {
+            JsonElement operation = Path(document, path);
+
+            JsonElement media = operation.GetProperty("responses").GetProperty("403")
+                .GetProperty("content").GetProperty("application/json");
+            Assert.Equal(
+                "#/components/schemas/ProblemDocument",
+                media.GetProperty("schema").GetProperty("$ref").GetString());
+            Assert.Contains(
+                "urn:fedept:auth:csrf-rejected",
+                operation.GetProperty("responses").GetProperty("403").GetProperty("description").GetString());
+
+            var headers = operation.GetProperty("parameters").EnumerateArray()
+                .Where(p => p.GetProperty("in").GetString() == "header")
+                .Select(p => p.GetProperty("name").GetString())
+                .ToArray();
+            Assert.Single(headers, "X-CSRF-Protection");
+        }
+    }
+
+    [Fact]
+    public async Task Login429_NamesBothSources()
+    {
+        JsonElement operation = Path(await DocumentAsync(), "/auth/login");
+
+        string description = operation.GetProperty("responses").GetProperty("429")
+            .GetProperty("description").GetString()!;
+
+        Assert.Contains("urn:fedept:auth:login-rate-limit", description);
+        Assert.Contains("urn:fedept:auth:login-failure-limit", description);
+        Assert.Contains("Retry-After", description);
+    }
+
+    [Fact]
+    public async Task NoGetEndpointDocumentsTheCsrfResponse()
+    {
+        JsonElement document = await DocumentAsync();
+
+        foreach (var path in document.GetProperty("paths").EnumerateObject())
+        {
+            if (path.Value.TryGetProperty("get", out JsonElement get))
+            {
+                Assert.False(get.GetProperty("responses").TryGetProperty("403", out _), path.Name);
+            }
+        }
     }
 }

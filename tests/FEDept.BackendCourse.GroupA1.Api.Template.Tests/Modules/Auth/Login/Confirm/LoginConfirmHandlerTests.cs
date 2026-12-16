@@ -5,10 +5,12 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using Xunit;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth.Login.Confirm;
@@ -193,12 +195,17 @@ public class LoginConfirmHandlerTests(WebApplicationFactory<Program> factory)
 
     // ---- user state ----------------------------------------------------------------------
 
-    [Fact]
-    public async Task UserTurnedInactive_IsInvalidCredentials_ConsumesTheAttempt_AndTheNextCallIsInvalidCode()
+    [Theory]
+    [InlineData(UserStatus.Pending)]
+    [InlineData(UserStatus.Blocked)]
+    [InlineData(UserStatus.Deleting)]
+    [InlineData(UserStatus.Deleted)]
+    public async Task UserTurnedInactive_IsInvalidCredentials_ConsumesTheAttempt_AndTheNextCallIsInvalidCode(
+        UserStatus status)
     {
         User user = await Data.SeedUserAsync();
         var (id, secret) = await Data.SeedAttemptAsync(user.Id);
-        await Data.SetStatusAsync(user.Id, UserStatus.Pending);
+        await Data.SetStatusAsync(user.Id, status);
 
         var first = await ConfirmAsync(Otp(id, secret));
         var second = await ConfirmAsync(Otp(id, secret));
@@ -289,6 +296,37 @@ public class LoginConfirmHandlerTests(WebApplicationFactory<Program> factory)
 
         Assert.Equal(1, results.Count(r => r is LoginConfirmResult.Success));
         Assert.Equal(9, results.Count(r => r is LoginConfirmResult.InvalidCode));
+    }
+
+    [Fact]
+    public async Task ConfirmWaitsForTheRowLock_AndCountsItsAttemptOnlyAfterTheLockIsReleased()
+    {
+        User user = await Data.SeedUserAsync();
+        var (id, secret) = await Data.SeedAttemptAsync(user.Id);
+        string connectionString = factory.Services.GetRequiredService<IConfiguration>()
+            .GetConnectionString("Default")!;
+
+        // Another transaction holds the user row, exactly what a concurrent confirm does.
+        await using var holder = new NpgsqlConnection(connectionString);
+        await holder.OpenAsync();
+        await using NpgsqlTransaction tx = await holder.BeginTransactionAsync();
+        await using (var lockUser = new NpgsqlCommand("SELECT id FROM users WHERE id = @id FOR UPDATE", holder, tx))
+        {
+            lockUser.Parameters.AddWithValue("id", user.Id);
+            await lockUser.ExecuteScalarAsync();
+        }
+
+        Task<LoginConfirmResult> waiting = ConfirmAsync(Otp(id, LoginTestData.WrongCode(secret)));
+        await Task.Delay(TimeSpan.FromMilliseconds(750));
+
+        Assert.False(waiting.IsCompleted, "confirm must block on the row lock");
+        Assert.Equal(0, (await Data.AttemptAsync(id)).Attempts);
+
+        await tx.CommitAsync();
+        var result = await waiting.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.IsType<LoginConfirmResult.InvalidCode>(result);
+        Assert.Equal(1, (await Data.AttemptAsync(id)).Attempts);
     }
 
     // ---- logs ----------------------------------------------------------------------------
