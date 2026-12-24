@@ -1,8 +1,12 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 
 public sealed class EmailOptions
 {
-    public required string ConfirmationLinkBaseUrl { get; init; }
+    [Required(ErrorMessage = "Email:ConfirmationLinkBaseUrl is required")]
+    public string ConfirmationLinkBaseUrl { get; init; } = string.Empty;
 
-    public required string LoginConfirmationLinkBaseUrl { get; init; }
+    [Required(ErrorMessage = "Email:LoginConfirmationLinkBaseUrl is required")]
+    public string LoginConfirmationLinkBaseUrl { get; init; } = string.Empty;
 }

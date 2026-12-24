@@ -20,10 +20,7 @@ public static class OptionsRegistration
         #region Registration
         services.AddOptions<CodeOptions>()
             .Bind(config.GetSection(CodeSection))
-            .Validate(o => o.MaxAttempts > 0, $"{CodeSection}:MaxAttempts must be positive.")
-            .Validate(o => o.PerMinute > 0, $"{CodeSection}:PerMinute must be positive.")
-            .Validate(o => o.TtlMinutes > 0, $"{CodeSection}:TtlMinutes must be positive.")
-            .Validate(o => !string.IsNullOrWhiteSpace(o.Key), $"{CodeSection}:Key is required.")
+            .ValidateDataAnnotations()
             .Validate(o => o.MaxAttempts < o.PerMinute,
                 $"{CodeSection}:MaxAttempts must be below {CodeSection}:PerMinute, " +
                 "or the attempt lockout is unreachable behind the rate limiter.")
@@ -31,28 +28,24 @@ public static class OptionsRegistration
 
         services.AddOptions<ResendOptions>()
             .Bind(config.GetSection(ResendSection))
-            .Validate(o => o.CooldownSeconds >= 1, $"{ResendSection}:CooldownSeconds must be positive.")
-            .Validate(o => o.PerMinute > 0, $"{ResendSection}:PerMinute must be positive.")
+            .ValidateDataAnnotations()
             .ValidateOnStart();
 
         services.AddOptions<SmtpOptions>()
             .Bind(config.GetSection(SmtpSection))
-            .Validate(o => !string.IsNullOrWhiteSpace(o.Host), $"{SmtpSection}:Host is required.")
-            .Validate(o => o.Port is > 0 and <= 65535, $"{SmtpSection}:Port must be a valid port.")
-            .Validate(o => !string.IsNullOrWhiteSpace(o.From), $"{SmtpSection}:From is required.")
+            .ValidateDataAnnotations()
             .Validate(o => Enum.IsDefined(o.Security),
                 $"{SmtpSection}:Security must be one of: {string.Join(", ", Enum.GetNames<MailKit.Security.SecureSocketOptions>())}.")
             .ValidateOnStart();
 
         services.AddOptions<RegistrationOptions>()
             .Bind(config.GetSection(RegistrationSection))
-            .Validate(o => o.PerMinute > 0, $"{RegistrationSection}:PerMinute must be positive.")
-            .Validate(o => o.Method is "otp" or "magic_link",
-                $"{RegistrationSection}:Method must be one of: otp, magic_link.")
+            .ValidateDataAnnotations()
             .ValidateOnStart();
 
         services.AddOptions<EmailOptions>()
             .Bind(config.GetSection(EmailSection))
+            .ValidateDataAnnotations()
             .Validate(o => IsLinkBase(o.ConfirmationLinkBaseUrl),
                 $"{EmailSection}:ConfirmationLinkBaseUrl must be an absolute http(s) URL without a fragment.")
             .Validate(o => IsLinkBase(o.LoginConfirmationLinkBaseUrl),
@@ -62,8 +55,7 @@ public static class OptionsRegistration
 
         services.AddOptions<SecurityOptions>()
             .Bind(config.GetSection(SecuritySection))
-            .Validate(o => o.WorkFactor is >= 4 and <= 31,
-                $"{SecuritySection}:WorkFactor must be between 4 and 31.")
+            .ValidateDataAnnotations()
             .ValidateOnStart();
         #endregion
 
@@ -75,12 +67,13 @@ public static class OptionsRegistration
 
         services.AddOptions<LoginOptions>()
             .Bind(config.GetSection(LoginOptions.SectionName))
+            .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<LoginOptions>, LoginOptionsValidator>();
 
         services.AddOptions<RefreshOptions>()
             .Bind(config.GetSection(RefreshOptions.SectionName))
-            .Validate(o => o.PerMinute > 0, $"{RefreshOptions.SectionName}:PerMinute must be positive.")
+            .ValidateDataAnnotations()
             .ValidateOnStart();
 
         services.AddOptions<CorsOptions>()

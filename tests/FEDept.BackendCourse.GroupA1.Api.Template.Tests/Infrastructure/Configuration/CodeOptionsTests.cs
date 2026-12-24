@@ -13,7 +13,7 @@ public class CodeOptionsTests
             ["Code:MaxAttempts"] = max.ToString(),
             ["Code:PerMinute"] = perMinute.ToString(),
             ["Code:TtlMinutes"] = "10",
-            ["Code:Key"] = "test-key-0123456789abcdef",
+            ["Code:Key"] = "test-key-0123456789abcdef-0123456789",
             ["Resend:CooldownSeconds"] = "60",
             ["Resend:PerMinute"] = "5",
         }).Build();

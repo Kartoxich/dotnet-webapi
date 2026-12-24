@@ -1,12 +1,19 @@
+using System.ComponentModel.DataAnnotations;
+using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Attributes;
 using MailKit.Security;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 
 public sealed class SmtpOptions
 {
-    public required string Host { get; init; }
-    public required int Port { get; init; }
-    public required string From { get; init; }
+    [Required(ErrorMessage = "Smtp:Host is required")]
+    public string Host { get; init; } = string.Empty;
+
+    [Mailbox(ErrorMessage = "Smtp:From must be a valid mailbox address")]
+    public string From { get; init; } = string.Empty;
+
+    [Range(1, 65535, ErrorMessage = "Smtp:Port must be a valid port")]
+    public int Port { get; init; }
 
     public SecureSocketOptions Security { get; init; } = SecureSocketOptions.None;
 }

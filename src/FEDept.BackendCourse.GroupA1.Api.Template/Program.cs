@@ -28,9 +28,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
-var connectionString = builder.Configuration
-    .GetConnectionString("Default") ??
+var connectionString = builder.Configuration.GetConnectionString("Default");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
     throw new InvalidOperationException("Missing ConnectionStrings:Default");
+}
 
 builder.Services.AddOpenApi()
     .AddAppOptions(builder.Configuration)
@@ -62,7 +64,7 @@ builder.Services.AddOpenApi()
     .AddScoped<ResendHandler>()
     .AddScoped<DirectLoginCompletion>()
     .AddScoped<ConfirmationLoginCompletion>()
-    .AddScoped<ILoginCompletion>(sp => sp.GetRequiredService<IOptions<LoginOptions>>().Value.EmailConfirmationEnabled
+    .AddScoped<ILoginCompletion>(sp => sp.GetRequiredService<IOptions<LoginOptions>>().Value.EmailConfirmationEnabled!.Value
         ? sp.GetRequiredService<ConfirmationLoginCompletion>()
         : sp.GetRequiredService<DirectLoginCompletion>())
     .AddScoped<LoginHandler>()

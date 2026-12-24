@@ -32,8 +32,8 @@ public sealed class RegisterHandler(
 
         await RejectKnownEmailAsync(normalized, ct);
 
-        User user = User.Register(
-            normalized, hasher.Hash(password!), _registrationOptions.RequireConfirmation);
+        var user = User.Register(
+            normalized, hasher.Hash(password!), _registrationOptions.RequireConfirmation!.Value);
 
         await users.AddAsync(user, ct);
 
