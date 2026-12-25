@@ -147,24 +147,38 @@ that differ locally.
 
 | Key | Meaning |
 | --- | ------- |
-| `ConnectionStrings:Default` | PostgreSQL connection string |
+| `ConnectionStrings:Default` | PostgreSQL connection string. Required, not blank |
 | `Registration:RequireConfirmation` | `true`: new accounts start `pending`; `false`: `active` immediately. Required |
 | `Registration:Method` | `otp` or `magic_link`. Required |
 | `Registration:PerMinute` | Registration requests allowed per IP per minute |
 | `Code:MaxAttempts` | Wrong codes before the attempt is consumed |
 | `Code:TtlMinutes` | Lifetime of a code or link |
 | `Code:PerMinute` | Confirm requests allowed per IP per minute. Must stay above `Code:MaxAttempts`, or the lockout hides behind the rate limiter |
-| `Code:Key` | HMAC key for the stored code and token hash. Never commit a real one |
+| `Code:Key` | HMAC key for the stored code and token hash. At least 32 bytes, must differ from the other secrets. Never commit a real one |
 | `Resend:CooldownSeconds` | Minimum gap between two sends |
 | `Resend:PerMinute` | Resend requests allowed per IP per minute |
 | `Login:PerMinute` | Login requests allowed per IP per minute. Required, must be greater than zero |
 | `Refresh:PerMinute` | Refresh requests allowed per IP per minute. Required, must be greater than zero |
-| `Security:WorkFactor` | BCrypt cost |
+| `Security:WorkFactor` | BCrypt cost, 4 to 31. Defaults to 12 when absent |
 | `Email:ConfirmationLinkBaseUrl` | Page the confirmation link points at. The page must `POST` the token |
-| `Smtp:Host` / `Port` / `From` / `Security` | SMTP endpoint; defaults match Mailpit |
+| `Smtp:Host` / `Port` / `From` / `Security` | SMTP endpoint; defaults match Mailpit. `Port` is 1 to 65535, `From` must be a mailbox address such as `noreply@corp.local` |
 
-`Registration:RequireConfirmation` and `Registration:Method` have no defaults: a missing
-key stops the application at startup instead of silently picking a mode.
+`Registration:RequireConfirmation`, `Registration:Method` and `Login:EmailConfirmationEnabled`
+have no defaults: a missing key stops the application at startup instead of silently
+picking a mode.
+
+### Validation
+
+Options are validated at startup (`ValidateOnStart`), so bad configuration stops the
+application before the first request. Simple per-key rules are DataAnnotations
+attributes on the options class; rules across keys use `IValidateOptions<T>`
+validators. Every error message names the key, for example `Code:Key must be at least 32 bytes`.
+
+Secrets (`Jwt:AccessSecret`, `Jwt:RefreshSecret`, `Login:ChallengeHmacKey`, `Code:Key`,
+`Audit:UnknownUserKey`) must each be at least 32 bytes and all different. The Jwt,
+Login and Audit secrets are not in `appsettings.json`: supply them through user secrets
+or environment variables (for example `Jwt__AccessSecret`). Without them the
+application does not start.
 
 ## What is never stored or logged
 
