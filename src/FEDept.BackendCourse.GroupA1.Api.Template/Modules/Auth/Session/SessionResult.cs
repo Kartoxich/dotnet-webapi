@@ -8,7 +8,7 @@ public abstract record SessionResult
 
     public sealed record Valid(Guid UserId) : SessionResult;
 
-    public sealed record Invalid(TokenFailure Reason) : SessionResult;
+    public sealed record Invalid(TokenFailure Reason, Guid? UserId = null) : SessionResult;
 
     public sealed record Unavailable(Exception Error) : SessionResult;
 }

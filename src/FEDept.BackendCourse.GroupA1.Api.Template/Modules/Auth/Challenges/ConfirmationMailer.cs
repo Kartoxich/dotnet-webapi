@@ -19,7 +19,7 @@ public sealed class ConfirmationMailer(IEmailSender emailSender, IAuthAudit audi
                 new AuditFields(
                     UserId: userId, Method: message.Method.ToColumn(), AttemptId: message.Ticket.AttemptId,
                     Reason: message.Purpose.ToString()),
-                ex);
+                new InvalidOperationException($"SMTP send failed: {ex.GetType().Name}"));
             return false;
         }
 

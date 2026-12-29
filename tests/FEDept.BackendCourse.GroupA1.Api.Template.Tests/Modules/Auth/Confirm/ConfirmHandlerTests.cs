@@ -29,7 +29,7 @@ public class ConfirmHandlerTests
         var attemptConfirmation = new AttemptConfirmation(u, c, w, new CapturingAudit());
 
         return new ConfirmHandler(
-            new CodeConfirmation(c, attemptConfirmation, Options, new CapturingAudit()),
+            new CodeConfirmation(c, attemptConfirmation, w, Options, new CapturingAudit()),
             new TokenConfirmation(c, attemptConfirmation, Options, new CapturingAudit()),
             new CapturingAudit());
     }
@@ -49,7 +49,7 @@ public class ConfirmHandlerTests
     }
 
     [Fact]
-    public async Task ConfirmAsync_CorrectCode_ConsumesAndActivatesInOneCommittedTransaction()
+    public async Task ConfirmAsync_CorrectCode_ChecksThenActivatesInCommittedTransactions()
     {
         var c = new FakeChallenges { Attempt = Live(1) };
         var w = new FakeUnitOfWork();
@@ -57,8 +57,8 @@ public class ConfirmHandlerTests
         var r = await Build(new FakeUsers(), c, w).ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.Succeeded>(r);
-        Assert.Equal(1, w.TransactionCount);
-        Assert.Equal(1, w.CommittedCount);
+        Assert.Equal(2, w.TransactionCount);
+        Assert.Equal(2, w.CommittedCount);
         Assert.True(c.MarkConsumedCalled);
     }
 
@@ -77,14 +77,14 @@ public class ConfirmHandlerTests
     }
 
     [Fact]
-    public async Task ConfirmAsync_WrongCode_OpensNoTransaction()
+    public async Task ConfirmAsync_WrongCode_CommitsOnlyTheCheck()
     {
         var w = new FakeUnitOfWork();
 
         await Build(new FakeUsers(), new FakeChallenges { Attempt = Live(1) }, w)
             .ConfirmAsync(AttemptId, "222222", null, default);
 
-        Assert.Equal(0, w.TransactionCount);
+        Assert.Equal(1, w.CommittedCount);
     }
 
     [Fact]
@@ -211,8 +211,9 @@ public class ConfirmHandlerTests
         var r = await Build(new FakeUsers(), c, w).ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
-        Assert.Equal(1, w.TransactionCount);
-        Assert.Equal(0, w.CommittedCount);
+        // Only the check commits; the activation transaction rolls back.
+        Assert.Equal(2, w.TransactionCount);
+        Assert.Equal(1, w.CommittedCount);
     }
 
     [Fact]

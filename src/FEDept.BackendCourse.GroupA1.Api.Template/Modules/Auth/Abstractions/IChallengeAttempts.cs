@@ -7,7 +7,7 @@ public interface IChallengeAttempts
 
     Task<AttemptInfo?> FindLiveBySecretHashAsync(byte[] secretHash, CancellationToken ct);
 
-    Task<bool> RegisterWrongAttemptAsync(Guid attemptId, int maxAttempts, CancellationToken ct);
+    Task<bool> RegisterWrongAttemptAsync(Guid attemptId, byte[] secretHash, int maxAttempts, CancellationToken ct);
 
-    Task<bool> TryMarkConsumedAsync(Guid attemptId, CancellationToken ct);
+    Task<bool> TryMarkConsumedAsync(Guid attemptId, byte[] secretHash, CancellationToken ct);
 }

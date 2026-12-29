@@ -18,14 +18,14 @@ public class LoginChallengeRepositoryTests(WebApplicationFactory<Program> factor
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
 
-    // ---- FindLiveSentAtAsync -------------------------------------------------------------
+    // ---- FindPausingAsync -------------------------------------------------------------
 
     [Fact]
     public async Task FindLiveSentAt_NoAttempt_ReturnsNull()
     {
         (User user, _) = await SeedAsync(attempt: false);
 
-        Assert.Null(await InScopeAsync(r => r.FindLiveSentAtAsync(user.Id, default)));
+        Assert.Null(await InScopeAsync(r => r.FindPausingAsync(user.Id, default)));
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class LoginChallengeRepositoryTests(WebApplicationFactory<Program> factor
     {
         (User user, LoginChallenge c) = await SeedAsync();
 
-        DateTimeOffset? sent = await InScopeAsync(r => r.FindLiveSentAtAsync(user.Id, default));
+        DateTimeOffset? sent = (await InScopeAsync(r => r.FindPausingAsync(user.Id, default)))?.SentAt;
 
         Assert.NotNull(sent);
         Assert.Equal(c.LastSentAt.ToUnixTimeMilliseconds(), sent.Value.ToUnixTimeMilliseconds());
@@ -45,7 +45,7 @@ public class LoginChallengeRepositoryTests(WebApplicationFactory<Program> factor
         (User user, LoginChallenge c) = await SeedAsync();
         await UpdateAsync(c.Id, a => a.Consume(LoginChallengeConsumedReason.Confirmed, DateTimeOffset.UtcNow));
 
-        Assert.Null(await InScopeAsync(r => r.FindLiveSentAtAsync(user.Id, default)));
+        Assert.Null(await InScopeAsync(r => r.FindPausingAsync(user.Id, default)));
     }
 
     // ---- LockForLoginAsync ---------------------------------------------------------------

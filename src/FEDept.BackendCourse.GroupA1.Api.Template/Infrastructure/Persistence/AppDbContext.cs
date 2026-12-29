@@ -42,6 +42,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasColumnName("status").HasDefaultValueSql($"'{UserStatus.Pending.ToColumn()}'");
             e.Property(user => user.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
             e.Property(user => user.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
+            e.HasIndex(user => user.Email).IsUnique().HasDatabaseName("ix_users_email");
             e.ToTable("users", t => t.HasCheckConstraint(
                 "ck_users_status", "status IN ('pending', 'active', 'blocked', 'deleting', 'deleted')")
             );

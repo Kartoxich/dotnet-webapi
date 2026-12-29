@@ -1,9 +1,17 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 
 public static class AuthProblem
 {
+    private static readonly Dictionary<string, string> Codes = new()
+    {
+        [AuthErrorTypes.InvalidCredentials] = "invalid_credentials",
+        [AuthErrorTypes.InvalidSession] = "invalid_session",
+        [AuthErrorTypes.CsrfRejected] = "csrf_rejected",
+    };
+
     public static IResult Response(
         string type,
         string title,
@@ -29,7 +37,11 @@ public static class AuthProblem
             Detail = detail,
             Type = type,
             Status = status,
+            Extensions = Extensions(),
         };
+
+        private Dictionary<string, object?> Extensions() =>
+            Codes.TryGetValue(type, out string? code) ? new() { ["code"] = code } : [];
 
         public Task ExecuteAsync(HttpContext httpContext)
         {
@@ -41,7 +53,7 @@ public static class AuthProblem
                 }
             }
 
-            return Results.Problem(title: title, detail: detail, type: type, statusCode: status)
+            return Results.Problem(title: title, detail: detail, type: type, statusCode: status, extensions: Extensions())
                 .ExecuteAsync(httpContext);
         }
     }

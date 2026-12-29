@@ -39,18 +39,22 @@ public sealed class RegisterHandler(
 
         if (user.IsActive)
         {
-            await unitOfWork.SaveOrThrowEmailTakenAsync(ct);
+            await LoggingLostRaceAsync(normalized, ct, async () =>
+            {
+                await unitOfWork.SaveOrThrowEmailTakenAsync(ct);
+                return true;
+            });
             audit.Write(LogLevel.Information, AuthAuditEvents.RegisterSucceeded, new AuditFields(UserId: user.Id));
             return new RegisterResult.Created(user.Id, normalized);
         }
 
-        return await pendingRegistration.IssueAsync(user, ct) switch
+        return await LoggingLostRaceAsync(normalized, ct, () => pendingRegistration.IssueAsync(user, ct)) switch
         {
             ChallengeDeliveryResult.Sent sent => Pending(user.Id, sent.Ticket),
 
-            ChallengeDeliveryResult.Throttled => throw EmailTaken(),
+            ChallengeDeliveryResult.Throttled => throw EmailTaken(user.Id),
 
-            ChallengeDeliveryResult.MailFailed => new RegisterResult.MailFailed(),
+            ChallengeDeliveryResult.MailFailed => MailFailed(user.Id),
 
             _ => throw new UnreachableException(),
         };
@@ -62,19 +66,38 @@ public sealed class RegisterHandler(
         return new RegisterResult.Pending(ticket);
     }
 
-    private EmailAlreadyTakenException EmailTaken()
+    private RegisterResult MailFailed(Guid userId)
     {
-        audit.Write(LogLevel.Warning, AuthAuditEvents.RegisterEmailTaken);
+        audit.Write(LogLevel.Warning, AuthAuditEvents.RegisterMailFailed, new AuditFields(UserId: userId));
+        return new RegisterResult.MailFailed();
+    }
+
+    // Two requests can both pass the email check; the unique index then rejects the second one.
+    private async Task<T> LoggingLostRaceAsync<T>(string email, CancellationToken ct, Func<Task<T>> save)
+    {
+        try
+        {
+            return await save();
+        }
+        catch (EmailAlreadyTakenException)
+        {
+            EmailTaken(await users.FindIdByEmailAsync(email, ct));
+            throw;
+        }
+    }
+
+    private EmailAlreadyTakenException EmailTaken(Guid? ownerId)
+    {
+        audit.Write(LogLevel.Warning, AuthAuditEvents.RegisterEmailTaken,
+            new AuditFields(UserId: ownerId is { } id ? id : (AuditUserId?)null));
         return new EmailAlreadyTakenException();
     }
 
     private async Task RejectKnownEmailAsync(string email, CancellationToken ct)
     {
-        if (await users.FindIdByEmailAsync(email, ct) is null)
+        if (await users.FindIdByEmailAsync(email, ct) is { } ownerId)
         {
-            return;
+            throw EmailTaken(ownerId);
         }
-
-        throw EmailTaken();
     }
 }

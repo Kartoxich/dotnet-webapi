@@ -56,7 +56,7 @@ public static class AuthEndpoints
 
         app.MapPost("/auth/logout", (LogoutHandler handler, HttpContext http) =>
             {
-                handler.Logout();
+                handler.Logout(http.Request.Cookies[AuthCookies.AccessName]);
                 return LogoutResponses.From(http.Response);
             })
             .WithLogoutDocumentation();

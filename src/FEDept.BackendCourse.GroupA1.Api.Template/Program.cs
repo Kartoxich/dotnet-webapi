@@ -28,18 +28,21 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddSpecificationSettingNames();
 var connectionString = builder.Configuration.GetConnectionString("Default");
 if (string.IsNullOrWhiteSpace(connectionString))
 {
     throw new InvalidOperationException("Missing ConnectionStrings:Default");
 }
 
-builder.Services.AddOpenApi()
+builder.Services.AddOpenApi(options => options.AddSchemaTransformer(ConfirmBodySchema.Apply))
     .AddAppOptions(builder.Configuration)
     .AddAppTelemetry()
     .AddProblemDetails()
     .AddExceptionHandler<ConflictExceptionHandler>()
     .AddExceptionHandler<BadRequestExceptionHandler>()
+    .AddExceptionHandler<DatabaseUnavailableExceptionHandler>()
+    .Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true)
     .AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString))
     .AddScoped<UserRepository>()
     .AddScoped<IUserRegistrationRepository>(sp => sp.GetRequiredService<UserRepository>())
@@ -104,8 +107,21 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
-app.UseHttpsRedirection();
+app.UseMiddleware<UnsupportedMediaTypeAuditMiddleware>();
+if (app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
+else
+{
+    app.UseHsts();
+}
+
 app.UseCors();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseMiddleware<HttpsOnlyMiddleware>();
+}
 app.UseMiddleware<CsrfMiddleware>();
 app.UseRateLimiter();
 

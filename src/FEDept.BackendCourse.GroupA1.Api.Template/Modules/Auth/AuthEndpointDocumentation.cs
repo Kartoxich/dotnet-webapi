@@ -39,7 +39,8 @@ public static class AuthEndpointDocumentation
             .WithRetryAfterHeader()
             .WithProblem(StatusCodes.Status503ServiceUnavailable,
                 $"The confirmation email could not be sent ({Urn}mail-not-sent). The pending account is " +
-                "kept: use POST /auth/register/resend.");
+                "kept: use POST /auth/register/resend. Or the database is unavailable " +
+                $"({Urn}service-unavailable).");
 
     public static RouteHandlerBuilder WithConfirmationDocumentation(
         this RouteHandlerBuilder builder) =>
@@ -61,7 +62,9 @@ public static class AuthEndpointDocumentation
             .WithProblem(StatusCodes.Status429TooManyRequests,
                 $"The attempt was used up by five wrong codes ({Urn}attempts-exhausted), or the per-IP " +
                 $"confirmation rate limit was hit ({Urn}confirm-rate-limit).")
-            .WithRetryAfterHeader();
+            .WithRetryAfterHeader()
+            .WithProblem(StatusCodes.Status503ServiceUnavailable,
+                $"The database is unavailable ({Urn}service-unavailable).");
 
     public static RouteHandlerBuilder WithResendDocumentation(
         this RouteHandlerBuilder builder) =>
@@ -81,7 +84,8 @@ public static class AuthEndpointDocumentation
                 $"Asked again inside the cooldown, or the per-IP resend rate limit was hit ({Urn}resend-rate-limit).")
             .WithRetryAfterHeader()
             .WithProblem(StatusCodes.Status503ServiceUnavailable,
-                $"The email could not be sent ({Urn}mail-not-sent).");
+                $"The email could not be sent ({Urn}mail-not-sent), or the database is unavailable " +
+                $"({Urn}service-unavailable).");
 
     public static RouteHandlerBuilder WithLoginDocumentation(
         this RouteHandlerBuilder builder) =>

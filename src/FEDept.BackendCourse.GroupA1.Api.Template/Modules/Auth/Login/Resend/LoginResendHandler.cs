@@ -35,14 +35,16 @@ public sealed class LoginResendHandler(
         }
 
         Prepared prepared;
+        Guid? knownUser = null;
         try
         {
             prepared = await unitOfWork.InTransactionAsync(
-                token => PrepareAsync(request.AttemptId!.Value, token), ct);
+                token => PrepareAsync(request.AttemptId!.Value, id => knownUser = id, token), ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            audit.Write(LogLevel.Error, AuthAuditEvents.LoginResendUnavailable, new AuditFields(AttemptId: request.AttemptId), e);
+            audit.Write(LogLevel.Error, AuthAuditEvents.LoginResendUnavailable, new AuditFields(
+                UserId: knownUser is { } id ? id : default(AuditUserId?), AttemptId: request.AttemptId), e);
             return new LoginResendResult.Unavailable();
         }
 
@@ -61,11 +63,12 @@ public sealed class LoginResendHandler(
 
         audit.Write(
             LogLevel.Information, AuthAuditEvents.LoginResendSucceeded,
-            new AuditFields(UserId: fresh.UserId, AttemptId: fresh.Ticket.AttemptId));
+            new AuditFields(
+                UserId: fresh.UserId, Method: fresh.Ticket.Method.ToColumn(), AttemptId: fresh.Ticket.AttemptId));
         return new LoginResendResult.Accepted(fresh.Ticket);
     }
 
-    private async Task<Prepared> PrepareAsync(Guid attemptId, CancellationToken ct)
+    private async Task<Prepared> PrepareAsync(Guid attemptId, Action<Guid> found, CancellationToken ct)
     {
         LockedAttempt? locked = await challenges.LockAttemptAsync(attemptId, ct);
         if (locked is null)
@@ -75,19 +78,20 @@ public sealed class LoginResendHandler(
 
         (LockedUser user, LoginChallenge attempt) = locked;
         DateTimeOffset now = time.GetUtcNow();
+        found(user.Id);
 
         if (!attempt.IsLive)
         {
             return Early(attempt.ConsumedReason == LoginChallengeConsumedReason.AttemptsExhausted
-                ? new LoginResendResult.AttemptsExhausted()
-                : Rejected("consumed", attempt.Id, user.Id));
+                ? Exhausted(user.Id, attempt)
+                : Rejected("consumed", attempt.Id, user.Id, attempt.Method));
         }
 
         if (user.Status != UserStatus.Active)
         {
             attempt.Consume(LoginChallengeConsumedReason.UserInactive, now);
             await unitOfWork.SaveChangesAsync(ct);
-            return Early(Rejected("user_inactive", attempt.Id, user.Id));
+            return Early(Rejected("user_inactive", attempt.Id, user.Id, attempt.Method));
         }
 
         TimeSpan left = attempt.PauseLeft(now, _cooldown);
@@ -107,13 +111,25 @@ public sealed class LoginResendHandler(
         return new Prepared(null, new Fresh(user.Id, user.Email, secret, ticket));
     }
 
-    private static Prepared Early(LoginResendResult result) => new(result, null);
-
-    private LoginResendResult Rejected(string reason, Guid attemptId, Guid? userId = null)
+    private LoginResendResult Exhausted(Guid userId, LoginChallenge attempt)
     {
         audit.Write(
             LogLevel.Warning, AuthAuditEvents.LoginResendRejected,
-            new AuditFields(UserId: userId, AttemptId: attemptId, Reason: reason));
+            new AuditFields(
+                UserId: userId, Method: attempt.Method.ToColumn(), AttemptId: attempt.Id,
+                Reason: "attempts_exhausted"));
+
+        return new LoginResendResult.AttemptsExhausted();
+    }
+
+    private static Prepared Early(LoginResendResult result) => new(result, null);
+
+    private LoginResendResult Rejected(string reason, Guid attemptId, Guid? userId = null, ChallengeMethod? method = null)
+    {
+        audit.Write(
+            LogLevel.Warning, AuthAuditEvents.LoginResendRejected,
+            new AuditFields(
+                UserId: userId, Method: method?.ToColumn(), AttemptId: attemptId, Reason: reason));
         return new LoginResendResult.InvalidAttempt();
     }
 }

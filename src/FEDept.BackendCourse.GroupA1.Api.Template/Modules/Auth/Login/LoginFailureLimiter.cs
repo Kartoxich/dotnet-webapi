@@ -9,7 +9,7 @@ public sealed class LoginFailureLimiter(
     TimeProvider time,
     IOptions<LoginOptions> options) : ILoginFailureLimiter
 {
-    private sealed record Entry(int Count, DateTimeOffset ExpiresAt);
+    private sealed record Entry(int Count, DateTimeOffset ExpiresAt, Guid? UserId = null);
 
     private readonly Lock _gate = new();
 
@@ -64,6 +64,28 @@ public sealed class LoginFailureLimiter(
             }
 
             Store(key, current with { Count = current.Count - 1 }, now);
+        }
+    }
+
+    public void Identify(string normalizedEmail, string clientIp, Guid userId)
+    {
+        var key = Key(normalizedEmail, clientIp);
+
+        lock (_gate)
+        {
+            DateTimeOffset now = time.GetUtcNow();
+            if (cache.TryGetValue(key, out Entry? current) && current is not null && current.ExpiresAt > now)
+            {
+                Store(key, current with { UserId = userId }, now);
+            }
+        }
+    }
+
+    public Guid? KnownUser(string normalizedEmail, string clientIp)
+    {
+        lock (_gate)
+        {
+            return cache.TryGetValue(Key(normalizedEmail, clientIp), out Entry? entry) ? entry?.UserId : null;
         }
     }
 

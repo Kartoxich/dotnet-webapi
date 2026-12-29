@@ -47,10 +47,15 @@ public sealed class ChallengeDelivery(
             return result;
         }, ct);
 
+        if (issued.Outcome == CodeIssue.NotPending)
+        {
+            return new ChallengeDeliveryResult.NotPending();
+        }
+
         if (issued.Outcome == CodeIssue.Throttled)
         {
             audit.Write(LogLevel.Information, AuthAuditEvents.ConfirmationThrottled, new AuditFields(UserId: userId));
-            return new ChallengeDeliveryResult.Throttled(resendAfter);
+            return new ChallengeDeliveryResult.Throttled(issued.Wait ?? resendAfter);
         }
 
         var message = new ConfirmationMessage(

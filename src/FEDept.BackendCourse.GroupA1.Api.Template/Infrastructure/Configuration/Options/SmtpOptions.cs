@@ -16,4 +16,7 @@ public sealed class SmtpOptions
     public int Port { get; init; }
 
     public SecureSocketOptions Security { get; init; } = SecureSocketOptions.None;
+
+    [Range(1, 120, ErrorMessage = "Smtp:TimeoutSeconds must be between 1 and 120")]
+    public int TimeoutSeconds { get; init; } = 10;
 }

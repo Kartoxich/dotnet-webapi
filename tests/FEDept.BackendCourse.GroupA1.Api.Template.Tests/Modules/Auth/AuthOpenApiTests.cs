@@ -41,7 +41,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/register/confirm");
 
-        Assert.Equal(["200", "400", "403", "415", "429"], Statuses(operation));
+        Assert.Equal(["200", "400", "403", "415", "429", "503"], Statuses(operation));
     }
 
     [Fact]

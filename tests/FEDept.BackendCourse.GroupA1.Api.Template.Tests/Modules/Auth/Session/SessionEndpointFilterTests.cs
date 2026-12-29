@@ -109,7 +109,7 @@ public class SessionEndpointFilterTests
     }
 
     [Fact]
-    public async Task Logs_RejectionAndOutage_WithoutTokenOrUserId()
+    public async Task Logs_RejectionAndOutage_WithoutTheToken()
     {
         string token = _jwt.IssueAccess(_userId);
         var rejectedLog = new CapturingAudit();
@@ -123,8 +123,9 @@ public class SessionEndpointFilterTests
         foreach (string text in new[] { rejectedLog.Text, outageLog.Text })
         {
             Assert.DoesNotContain(token, text);
-            Assert.DoesNotContain(_userId.ToString(), text);
         }
+
+        Assert.Contains(_userId.ToString(), rejectedLog.Text);
     }
 
     [Fact]

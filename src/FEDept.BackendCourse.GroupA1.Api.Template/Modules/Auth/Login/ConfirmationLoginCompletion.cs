@@ -29,16 +29,9 @@ public sealed class ConfirmationLoginCompletion(
         Started started;
         try
         {
-            // Cheap pre-check without a lock or a transaction: a repeated login inside the pause
-            // costs one indexed read. It is racy on purpose; the locked re-check below is the real one.
-            DateTimeOffset? lastSent = await challenges.FindLiveSentAtAsync(userId, ct);
-            if (lastSent is { } sentAt)
+            if (await PausedAsync(userId, time.GetUtcNow(), ct) is { } paused)
             {
-                TimeSpan left = LoginChallenge.PauseLeft(sentAt, time.GetUtcNow(), _cooldown);
-                if (left > TimeSpan.Zero)
-                {
-                    return Throttled(userId, left);
-                }
+                return paused;
             }
 
             started = await unitOfWork.InTransactionAsync(token => StartAsync(userId, token), ct);
@@ -75,18 +68,19 @@ public sealed class ConfirmationLoginCompletion(
 
         if (locked is null || locked.User.Status != UserStatus.Active)
         {
+            audit.Write(LogLevel.Warning, AuthAuditEvents.LoginFailed, new AuditFields(UserId: userId, Reason: "inactive"));
             return new Started(new LoginResult.InvalidCredentials(), null);
         }
 
         DateTimeOffset now = time.GetUtcNow();
 
+        if (await PausedAsync(userId, now, ct) is { } paused)
+        {
+            return new Started(paused, null);
+        }
+
         if (locked.Live is { } live)
         {
-            TimeSpan left = live.PauseLeft(now, _cooldown);
-            if (left > TimeSpan.Zero)
-            {
-                return new Started(Throttled(userId, left), null);
-            }
 
             live.Consume(LoginChallengeConsumedReason.Replaced, now);
 
@@ -103,9 +97,21 @@ public sealed class ConfirmationLoginCompletion(
         return new Started(null, new Issued(locked.User.Email, issuance, secret));
     }
 
-    private LoginResult Throttled(Guid userId, TimeSpan left)
+    private async Task<LoginResult?> PausedAsync(Guid userId, DateTimeOffset now, CancellationToken ct)
     {
-        audit.Write(LogLevel.Information, AuthAuditEvents.LoginThrottled, new AuditFields(UserId: userId));
+        if (await challenges.FindPausingAsync(userId, ct) is not { } latest)
+        {
+            return null;
+        }
+
+        TimeSpan left = LoginChallenge.PauseLeft(latest.SentAt, now, _cooldown);
+        return left > TimeSpan.Zero ? Throttled(userId, latest.Id, latest.Method, left) : null;
+    }
+
+    private LoginResult Throttled(Guid userId, Guid attemptId, ChallengeMethod method, TimeSpan left)
+    {
+        audit.Write(LogLevel.Information, AuthAuditEvents.LoginThrottled,
+            new AuditFields(UserId: userId, Method: method.ToColumn(), AttemptId: attemptId));
         return new LoginResult.Throttled(left);
     }
 }

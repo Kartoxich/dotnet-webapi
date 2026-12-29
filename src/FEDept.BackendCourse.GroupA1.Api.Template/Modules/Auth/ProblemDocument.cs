@@ -5,4 +5,5 @@ public sealed record ProblemDocument(
     string? Title,
     int? Status,
     string? Detail,
-    string? Instance);
+    string? Instance,
+    string? Code = null);

@@ -328,14 +328,25 @@ public sealed class LoginHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Blocked_IsAuditedUnderThePseudonymWithoutEmailOrIp()
+    public async Task Blocked_UnknownEmail_IsAuditedUnderThePseudonym()
+    {
+        await FailTimes(5, new FakeCredentials(null));
+
+        await Create(new FakeCredentials(null)).LoginAsync(Email, Password, Ip, CancellationToken.None);
+
+        var entry = Assert.Single(_logger.Entries, e => e.Event == AuthAuditEvents.LoginFailureLimited);
+        Assert.Equal(_logger.UnknownUserId(EmailNormalizer.Normalize(Email)), entry.Fields.UserId);
+    }
+
+    [Fact]
+    public async Task Blocked_IsAuditedWithoutEmailOrIp()
     {
         await FailTimes(5);
 
         await Create(new FakeCredentials(UserWith())).LoginAsync(Email, Password, Ip, CancellationToken.None);
 
         var entry = Assert.Single(_logger.Entries, e => e.Event == AuthAuditEvents.LoginFailureLimited);
-        Assert.Equal(_logger.UnknownUserId(EmailNormalizer.Normalize(Email)), entry.Fields.UserId);
+        Assert.Equal(_userId.ToString(), entry.Fields.UserId?.ToString());
         Assert.DoesNotContain(Email, _logger.Text);
         Assert.DoesNotContain(Ip, _logger.Text);
     }

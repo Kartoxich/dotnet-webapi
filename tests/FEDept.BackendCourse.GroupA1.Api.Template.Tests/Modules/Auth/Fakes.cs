@@ -101,7 +101,7 @@ internal sealed class FakeChallenges : IChallengeIssuer, IChallengeAttempts
     public Task<AttemptInfo?> FindForCodeAsync(Guid attemptId, int maxAttempts, CancellationToken ct)
     { LastAttemptId = attemptId; return Task.FromResult(Attempt); }
 
-    public Task<bool> RegisterWrongAttemptAsync(Guid attemptId, int maxAttempts, CancellationToken ct)
+    public Task<bool> RegisterWrongAttemptAsync(Guid attemptId, byte[] hash, int maxAttempts, CancellationToken ct)
     {
         WrongAttemptCalls++;
         LastMaxAttempts = maxAttempts;
@@ -109,7 +109,7 @@ internal sealed class FakeChallenges : IChallengeIssuer, IChallengeAttempts
         return Task.FromResult(ChargeResult);
     }
 
-    public Task<bool> TryMarkConsumedAsync(Guid attemptId, CancellationToken ct)
+    public Task<bool> TryMarkConsumedAsync(Guid attemptId, byte[] hash, CancellationToken ct)
     { MarkConsumedCalled = true; LastAttemptId = attemptId; return Task.FromResult(ConsumeResult); }
 }
 

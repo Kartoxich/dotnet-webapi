@@ -15,12 +15,21 @@ public sealed class LoginChallengeRepository(AppDbContext db) : ILoginChallenges
         public string Status { get; init; } = "";
     }
 
-    public Task<DateTimeOffset?> FindLiveSentAtAsync(Guid userId, CancellationToken ct) =>
-        db.LoginChallenges
+    // The newest attempt delays the next email while it is unfinished or after it ran out of tries.
+    // Otherwise five wrong codes would be a way to skip the pause.
+    public async Task<LiveLoginAttempt?> FindPausingAsync(Guid userId, CancellationToken ct)
+    {
+        var newest = await db.LoginChallenges
             .AsNoTracking()
-            .Where(c => c.UserId == userId && c.ConsumedAt == null)
-            .Select(c => (DateTimeOffset?)c.LastSentAt)
-            .SingleOrDefaultAsync(ct);
+            .Where(c => c.UserId == userId)
+            .OrderByDescending(c => c.LastSentAt)
+            .Select(c => new { c.Id, c.Method, c.LastSentAt, c.ConsumedReason })
+            .FirstOrDefaultAsync(ct);
+
+        return newest is { ConsumedReason: null or LoginChallengeConsumedReason.AttemptsExhausted }
+            ? new LiveLoginAttempt(newest.Id, newest.Method, newest.LastSentAt)
+            : null;
+    }
 
     public async Task<LockedLogin?> LockForLoginAsync(Guid userId, CancellationToken ct)
     {

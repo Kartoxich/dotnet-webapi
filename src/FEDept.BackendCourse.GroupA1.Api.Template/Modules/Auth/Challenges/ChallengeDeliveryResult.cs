@@ -11,4 +11,6 @@ public abstract record ChallengeDeliveryResult
     public sealed record Throttled(TimeSpan RetryAfter) : ChallengeDeliveryResult;
 
     public sealed record MailFailed : ChallengeDeliveryResult;
+
+    public sealed record NotPending : ChallengeDeliveryResult;
 }

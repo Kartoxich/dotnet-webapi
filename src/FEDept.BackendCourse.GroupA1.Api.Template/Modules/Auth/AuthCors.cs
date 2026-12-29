@@ -23,7 +23,8 @@ public static class AuthCors
                     .WithOrigins(origin)
                     .AllowCredentials()
                     .WithHeaders("Content-Type", CsrfMiddleware.HeaderName)
-                    .WithMethods("GET", "POST", "OPTIONS"));
+                    .WithMethods("GET", "POST", "OPTIONS")
+                    .WithExposedHeaders("Retry-After"));
             });
 
         return services;

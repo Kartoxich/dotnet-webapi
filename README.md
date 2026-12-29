@@ -26,6 +26,7 @@ dotnet user-secrets set "Jwt:Issuer"             "dotnet-webapi"
 dotnet user-secrets set "Jwt:Audience"           "dotnet-webapi"
 dotnet user-secrets set "Login:ChallengeHmacKey" "$(openssl rand -base64 48)"
 dotnet user-secrets set "Audit:UnknownUserKey"   "$(openssl rand -base64 48)"
+dotnet user-secrets set "Code:Key"               "$(openssl rand -base64 48)"
 dotnet user-secrets set "Login:EmailConfirmationEnabled" "false"
 dotnet user-secrets set "Login:EmailConfirmationMethod"  "otp"
 ```
@@ -73,9 +74,13 @@ Some tests talk to the real database, so `docker compose up -d` and
 In Development the OpenAPI document is served at `/openapi/v1.json`. It lists every
 status code, problem type and body; the tables below are a summary.
 
-Errors are `application/problem+json`. The `type` field is `urn:fedept:auth:<name>`.
+Errors are `application/problem+json`. The `type` field is `urn:fedept:auth:<name>`. Three problems also carry a
+`code` field: `invalid_credentials`, `invalid_session` and `csrf_rejected`.
 Every `POST` can answer `403` (`csrf-rejected`), and every `POST` with a body answers
 `415` when `Content-Type` is not `application/json`.
+
+Outside the `Development` environment every `/auth` request over plain HTTP is refused with `400`
+(`https-required`). Behind a TLS-terminating proxy, forwarded headers must be configured first.
 
 ### `POST /auth/register`
 
@@ -84,6 +89,7 @@ Every `POST` can answer `403` (`csrf-rejected`), and every `POST` with a body an
 ```
 
 The password needs 8 characters or more, at most 72 bytes, a letter and a digit.
+The email is at most 254 characters. A password over 72 bytes never signs in.
 
 | Status | When |
 | ------ | ---- |
@@ -92,7 +98,7 @@ The password needs 8 characters or more, at most 72 bytes, a letter and a digit.
 | `400` | Validation failed, with an `errors` map |
 | `409` | Email already registered (`email-taken`) |
 | `429` | Registration rate limit (`register-rate-limit`) |
-| `503` | The email could not be sent (`mail-not-sent`). The pending account is kept; use resend |
+| `503` | The email could not be sent (`mail-not-sent`; the pending account is kept, use resend), or the database is unavailable |
 
 The confirmation ticket:
 
@@ -115,6 +121,7 @@ By code `{ "attemptId": "018f...", "code": "123456" }`, or by magic link `{ "tok
 | `200` | Confirmed — `{ id, email, status: "active" }` |
 | `400` | Invalid request, or the code or token is wrong, expired or used (`code-invalid`) |
 | `429` | Attempt used up by five wrong codes (`attempts-exhausted`), or the rate limit (`confirm-rate-limit`) |
+| `503` | The database is unavailable |
 
 A magic link activates the account **only through `POST`**. Opening the link with `GET`
 changes nothing, so mail scanners and previews cannot consume the token.
@@ -131,7 +138,7 @@ changes nothing, so mail scanners and previews cannot consume the token.
 | `202` | Unknown or already active email: `confirmationRequired: false`, empty `method`, zero `attemptId` |
 | `400` | Validation failed |
 | `429` | Cooldown or rate limit (`resend-rate-limit`), with `Retry-After` |
-| `503` | The email could not be sent (`mail-not-sent`) |
+| `503` | The email could not be sent (`mail-not-sent`), or the database is unavailable |
 
 ### `POST /auth/login`
 
@@ -261,11 +268,16 @@ secrets or environment variables (`Jwt__AccessSecret`).
 | `Email:ConfirmationLinkBaseUrl` | Page the registration link points at; the token is appended as `#token=`. The page must `POST` it |
 | `Email:LoginConfirmationLinkBaseUrl` | Page the sign-in link points at; the token is appended as `#token=` |
 | `Smtp:Host` / `Port` / `From` / `Security` | SMTP endpoint; defaults match Mailpit |
+| `Smtp:TimeoutSeconds` | How long sending may take before it counts as failed; default 10 |
 | `Cors:TrustedOrigin` | Frontend origin (`scheme://host[:port]`); empty for same origin |
 | `Cors:CrossSite` | `true` sends cookies with `SameSite=None`. Needs `TrustedOrigin` |
 
 Options are validated at startup, so bad configuration stops the application and the
 error names the key. The five secrets must each be at least 32 bytes and all different.
+
+The course specification's names also work and win over the keys above: `JWT_ACCESS_SECRET`,
+`JWT_REFRESH_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `LOGIN_CHALLENGE_HMAC_KEY`,
+`LOGIN_EMAIL_CONFIRMATION_ENABLED`, `LOGIN_EMAIL_CONFIRMATION_METHOD`.
 
 ## What is never stored or logged
 

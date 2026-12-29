@@ -1,3 +1,4 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Persistence;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
@@ -13,6 +14,14 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
     {
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {userId} FOR UPDATE", ct);
 
+        if (!await db.Users.AnyAsync(u => u.Id == userId && u.Status == UserStatus.Pending, ct))
+        {
+            return new IssuedChallenge(CodeIssue.NotPending, Guid.Empty);
+        }
+
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM registration_challenges WHERE user_id = {userId} FOR UPDATE", ct);
+
         RegistrationChallenge? latest = await db.RegistrationChallenges
             .Where(c => c.UserId == userId)
             .OrderByDescending(c => c.LastSentAt)
@@ -20,7 +29,8 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
 
         if (latest is not null && latest.LastSentAt > challenge.IssuedAt - cooldown)
         {
-            return new IssuedChallenge(CodeIssue.Throttled, latest.Id);
+            return new IssuedChallenge(
+                CodeIssue.Throttled, latest.Id, latest.LastSentAt + cooldown - challenge.IssuedAt);
         }
 
         RegistrationChallenge? live = latest is { ConsumedAt: null } ? latest : null;
@@ -58,8 +68,11 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM registration_challenges WHERE id = {attemptId} FOR UPDATE", ct);
+
         return await db.RegistrationChallenges.AsNoTracking()
-            .Where(c => c.Id == attemptId
+            .Where(c => c.Id == attemptId && c.Method == ChallengeMethod.Otp
                         && (c.Attempts >= maxAttempts || (c.ConsumedAt == null && c.ExpiresAt > now)))
             .Select(c => new AttemptInfo(c.Id, c.UserId, c.SecretHash, c.Attempts))
             .FirstOrDefaultAsync(ct);
@@ -70,18 +83,18 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         return await db.RegistrationChallenges.AsNoTracking()
-            .Where(c => c.SecretHash == secretHash && c.ConsumedAt == null && c.ExpiresAt > now)
+            .Where(c => c.SecretHash == secretHash && c.Method == ChallengeMethod.MagicLink && c.ConsumedAt == null && c.ExpiresAt > now)
             .Select(c => new AttemptInfo(c.Id, c.UserId, c.SecretHash, c.Attempts))
             .FirstOrDefaultAsync(ct);
     }
 
     public async Task<bool> RegisterWrongAttemptAsync(
-        Guid attemptId, int maxAttempts, CancellationToken ct)
+        Guid attemptId, byte[] secretHash, int maxAttempts, CancellationToken ct)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         var rows = await db.RegistrationChallenges
-            .Where(c => c.Id == attemptId && c.ConsumedAt == null)
+            .Where(c => c.Id == attemptId && c.SecretHash == secretHash && c.ConsumedAt == null)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.Attempts, c => c.Attempts + 1)
                 .SetProperty(c => c.ConsumedAt,
@@ -90,12 +103,13 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
         return rows > 0;
     }
 
-    public async Task<bool> TryMarkConsumedAsync(Guid attemptId, CancellationToken ct)
+    public async Task<bool> TryMarkConsumedAsync(Guid attemptId, byte[] secretHash, CancellationToken ct)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         var rows = await db.RegistrationChallenges
-            .Where(c => c.Id == attemptId && c.ConsumedAt == null)
+            .Where(c => c.Id == attemptId && c.SecretHash == secretHash
+                        && c.ConsumedAt == null && c.ExpiresAt > now)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.ConsumedAt, now), ct);
 
         return rows > 0;

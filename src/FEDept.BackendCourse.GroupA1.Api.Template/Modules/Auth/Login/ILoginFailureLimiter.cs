@@ -10,4 +10,9 @@ public interface ILoginFailureLimiter
 
     /// <summary>Gives the reserved slot back: the check did not fail.</summary>
     void Release(string normalizedEmail, string clientIp);
+
+    /// <summary>Remembers which account the counted pair belongs to, for the audit.</summary>
+    void Identify(string normalizedEmail, string clientIp, Guid userId);
+
+    Guid? KnownUser(string normalizedEmail, string clientIp);
 }

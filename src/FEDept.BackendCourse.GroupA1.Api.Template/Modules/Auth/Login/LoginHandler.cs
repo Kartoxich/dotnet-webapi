@@ -29,14 +29,17 @@ public sealed class LoginHandler(
         if (limiter.TryReserve(normalizedEmail, clientIp) is { } retryAfter)
         {
             audit.Write(LogLevel.Warning, AuthAuditEvents.LoginFailureLimited,
-                new AuditFields(UserId: audit.UnknownUserId(normalizedEmail)));
+                new AuditFields(
+                UserId: limiter.KnownUser(normalizedEmail, clientIp) is { } known
+                    ? known
+                    : audit.UnknownUserId(normalizedEmail)));
             return new LoginResult.FailureLimited(retryAfter);
         }
 
         var failed = false;
         try
         {
-            return await CheckAsync(normalizedEmail, password!, result => failed = result, ct);
+            return await CheckAsync(normalizedEmail, password!, clientIp, result => failed = result, ct);
         }
         finally
         {
@@ -48,7 +51,7 @@ public sealed class LoginHandler(
     }
 
     private async Task<LoginResult> CheckAsync(
-        string normalizedEmail, string password, Action<bool> markFailed, CancellationToken ct)
+        string normalizedEmail, string password, string clientIp, Action<bool> markFailed, CancellationToken ct)
     {
         LoginUser? user;
         try
@@ -75,6 +78,8 @@ public sealed class LoginHandler(
             markFailed(true);
             return Failed(UnknownUser, audit.UnknownUserId(normalizedEmail));
         }
+
+        limiter.Identify(normalizedEmail, clientIp, user.Id);
 
         if (!passwordValid)
         {

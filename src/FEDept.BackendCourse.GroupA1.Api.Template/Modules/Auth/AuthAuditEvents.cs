@@ -4,6 +4,9 @@ public static class AuthAuditEvents
 {
     public const string RegisterSucceeded = "auth.register.succeeded";
     public const string RegisterRejected = "auth.register.rejected";
+    public const string RegisterMailFailed = "auth.register.mail_failed";
+    public const string RequestRejected = "auth.request.rejected";
+    public const string RequestUnavailable = "auth.request.unavailable";
     public const string RegisterEmailTaken = "auth.register.email_taken";
 
     public const string ConfirmationSent = "auth.confirmation.sent";
@@ -17,6 +20,7 @@ public static class AuthAuditEvents
 
     public const string ResendSucceeded = "auth.resend.succeeded";
     public const string ResendThrottled = "auth.resend.throttled";
+    public const string ResendMailFailed = "auth.resend.mail_failed";
     public const string ResendRejected = "auth.resend.rejected";
 
     public const string LoginSucceeded = "auth.login.succeeded";

@@ -31,6 +31,6 @@ public sealed class SessionVerifier(IJwtService jwt, IUserStatusRepository users
 
         return status == UserStatus.Active
             ? new SessionResult.Valid(userId)
-            : new SessionResult.Invalid(TokenFailure.UserInactive);
+            : new SessionResult.Invalid(TokenFailure.UserInactive, status is null ? null : userId);
     }
 }

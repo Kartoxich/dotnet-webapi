@@ -10,7 +10,7 @@ public sealed record LockedAttempt(LockedUser User, LoginChallenge Attempt);
 
 public interface ILoginChallenges
 {
-    Task<DateTimeOffset?> FindLiveSentAtAsync(Guid userId, CancellationToken ct);
+    Task<LiveLoginAttempt?> FindPausingAsync(Guid userId, CancellationToken ct);
 
     Task<LockedLogin?> LockForLoginAsync(Guid userId, CancellationToken ct);
 

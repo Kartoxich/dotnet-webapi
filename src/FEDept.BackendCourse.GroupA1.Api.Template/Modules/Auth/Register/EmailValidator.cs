@@ -4,7 +4,9 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 public static partial class EmailValidator
 {
-    private const string EmailPattern = @"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+\z";
+    private const int MaxLength = 254;
+    private const string Part = @"[^@\s.()<>\[\]:;,\\""]+";
+    private const string EmailPattern = "^" + Part + @"(\." + Part + ")*@" + Part + @"(\." + Part + @")+\z";
 
     [GeneratedRegex(EmailPattern, RegexOptions.CultureInvariant)]
     private static partial Regex EmailRegex();
@@ -16,7 +18,7 @@ public static partial class EmailValidator
             return "Email is required";
         }
 
-        return !EmailRegex().IsMatch(email)
+        return email.Length > MaxLength || email.Any(char.IsControl) || !EmailRegex().IsMatch(email)
             ? "Email is not valid"
             : null;
     }

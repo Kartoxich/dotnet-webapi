@@ -10,5 +10,7 @@ public sealed class BCryptPasswordHasher(IOptions<SecurityOptions> options) : IP
 
     public string Hash(string password) => BCrypt.Net.BCrypt.HashPassword(password, _workFactor);
 
-    public bool Verify(string password, string hash) => BCrypt.Net.BCrypt.Verify(password, hash);
+    public bool Verify(string password, string hash) =>
+        BCrypt.Net.BCrypt.Verify(password, hash) && System.Text.Encoding.UTF8.GetByteCount(password) <= 72
+        && !password.Contains('\0');
 }

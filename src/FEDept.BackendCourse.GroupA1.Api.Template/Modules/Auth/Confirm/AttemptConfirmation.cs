@@ -14,8 +14,16 @@ public sealed class AttemptConfirmation(
     {
         try
         {
-            return await unitOfWork.InTransactionAsync(
+            ConfirmResult result = await unitOfWork.InTransactionAsync(
                 token => ActivateAndConsumeAsync(attempt, method.ToColumn(), token), ct);
+
+            if (result is ConfirmResult.Succeeded succeeded)
+            {
+                audit.Write(LogLevel.Information, AuthAuditEvents.ConfirmSucceeded,
+                    new AuditFields(UserId: succeeded.Id, Method: method.ToColumn(), AttemptId: attempt.Id));
+            }
+
+            return result;
         }
         catch (AttemptLostException)
         {
@@ -37,14 +45,12 @@ public sealed class AttemptConfirmation(
             return new ConfirmResult.InvalidCode();
         }
 
-        if (!await challenges.TryMarkConsumedAsync(attempt.Id, ct))
+        if (!await challenges.TryMarkConsumedAsync(attempt.Id, attempt.SecretHash, ct))
         {
             throw new AttemptLostException();
         }
 
         await unitOfWork.SaveChangesAsync(ct);
-        audit.Write(LogLevel.Information, AuthAuditEvents.ConfirmSucceeded,
-            new AuditFields(UserId: activated.Id, Method: method, AttemptId: attempt.Id));
         return new ConfirmResult.Succeeded(activated.Id, activated.Email);
     }
 }

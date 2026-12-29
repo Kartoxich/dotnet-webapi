@@ -111,7 +111,7 @@ public class SessionVerifierTests
         var result = await Create(new FakeStatuses(status))
             .VerifyAccessAsync(_jwt.IssueAccess(_userId), CancellationToken.None);
 
-        Assert.Equal(new SessionResult.Invalid(TokenFailure.UserInactive), result);
+        Assert.Equal(new SessionResult.Invalid(TokenFailure.UserInactive, _userId), result);
     }
 
     [Theory]
@@ -124,7 +124,7 @@ public class SessionVerifierTests
         var result = await Create(new FakeStatuses(status))
             .VerifyRefreshAsync(_jwt.IssueRefresh(_userId), CancellationToken.None);
 
-        Assert.Equal(new SessionResult.Invalid(TokenFailure.UserInactive), result);
+        Assert.Equal(new SessionResult.Invalid(TokenFailure.UserInactive, _userId), result);
     }
 
     [Fact]
