@@ -191,14 +191,14 @@ public class ConfirmHandlerTests
     }
 
     [Fact]
-    public async Task ConfirmAsync_FifthWrongInput_ConsumesAndAnswers429()
+    public async Task ConfirmAsync_FifthWrongInput_ChargesItAndAnswersWrongCode()
     {
         var c = new FakeChallenges { Attempt = Live(4) };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
             .ConfirmAsync(AttemptId, "222222", null, default);
 
-        Assert.IsType<ConfirmResult.AttemptsExhausted>(r);
+        Assert.IsType<ConfirmResult.InvalidCode>(r);
         Assert.Equal(1, c.WrongAttemptCalls);
     }
 

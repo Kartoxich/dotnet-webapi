@@ -54,11 +54,12 @@ public static class AuthEndpointDocumentation
             .Produces<ConfirmResponse>(StatusCodes.Status200OK)
             .WithInvalidRequest(
                 "Either the request is not valid (errors map), or the code or token is wrong, expired, " +
-                $"already used, or the attempt is unknown ({Urn}code-invalid).")
+                $"already used, or the attempt is unknown ({Urn}code-invalid). The fifth wrong code also " +
+                "gets this answer.")
             .WithCsrfResponse()
             .WithUnsupportedMediaType()
             .WithProblem(StatusCodes.Status429TooManyRequests,
-                $"The fifth wrong code used up the attempt ({Urn}attempts-exhausted), or the per-IP " +
+                $"The attempt was used up by five wrong codes ({Urn}attempts-exhausted), or the per-IP " +
                 $"confirmation rate limit was hit ({Urn}confirm-rate-limit).")
             .WithRetryAfterHeader();
 

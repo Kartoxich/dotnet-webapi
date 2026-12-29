@@ -98,7 +98,7 @@ internal sealed class FakeChallenges : IChallengeIssuer, IChallengeAttempts
             : null);
     }
 
-    public Task<AttemptInfo?> FindLiveAsync(Guid attemptId, CancellationToken ct)
+    public Task<AttemptInfo?> FindForCodeAsync(Guid attemptId, int maxAttempts, CancellationToken ct)
     { LastAttemptId = attemptId; return Task.FromResult(Attempt); }
 
     public Task<bool> RegisterWrongAttemptAsync(Guid attemptId, int maxAttempts, CancellationToken ct)

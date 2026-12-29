@@ -48,12 +48,13 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
         });
     }
 
-    public async Task<AttemptInfo?> FindLiveAsync(Guid attemptId, CancellationToken ct)
+    public async Task<AttemptInfo?> FindForCodeAsync(Guid attemptId, int maxAttempts, CancellationToken ct)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         return await db.RegistrationChallenges.AsNoTracking()
-            .Where(c => c.Id == attemptId && c.ConsumedAt == null && c.ExpiresAt > now)
+            .Where(c => c.Id == attemptId
+                        && (c.Attempts >= maxAttempts || (c.ConsumedAt == null && c.ExpiresAt > now)))
             .Select(c => new AttemptInfo(c.Id, c.UserId, c.SecretHash, c.Attempts))
             .FirstOrDefaultAsync(ct);
     }

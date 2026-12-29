@@ -2,7 +2,8 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 
 public interface IChallengeAttempts
 {
-    Task<AttemptInfo?> FindLiveAsync(Guid attemptId, CancellationToken ct);
+    /// Also returns an attempt used up by wrong codes, so the caller can answer "exhausted".
+    Task<AttemptInfo?> FindForCodeAsync(Guid attemptId, int maxAttempts, CancellationToken ct);
 
     Task<AttemptInfo?> FindLiveBySecretHashAsync(byte[] secretHash, CancellationToken ct);
 

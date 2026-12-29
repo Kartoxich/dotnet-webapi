@@ -20,7 +20,7 @@ public sealed class CodeConfirmation(
             return new ConfirmResult.InvalidCode();
         }
 
-        AttemptInfo? attempt = await challenges.FindLiveAsync(attemptId, ct);
+        AttemptInfo? attempt = await challenges.FindForCodeAsync(attemptId, _codeOptions.MaxAttempts, ct);
         if (attempt is null)
         {
             audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected,
@@ -57,7 +57,8 @@ public sealed class CodeConfirmation(
         {
             audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmAttemptsExhausted,
                 new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "limit_reached"));
-            return new ConfirmResult.AttemptsExhausted();
+            // The last wrong code is still a wrong code; only the next request is "exhausted".
+            return new ConfirmResult.InvalidCode();
         }
 
         audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmCodeMismatch,

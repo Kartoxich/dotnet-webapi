@@ -114,7 +114,7 @@ By code `{ "attemptId": "018f...", "code": "123456" }`, or by magic link `{ "tok
 | ------ | ---- |
 | `200` | Confirmed — `{ id, email, status: "active" }` |
 | `400` | Invalid request, or the code or token is wrong, expired or used (`code-invalid`) |
-| `429` | The fifth wrong code (`attempts-exhausted`), or the rate limit (`confirm-rate-limit`) |
+| `429` | Attempt used up by five wrong codes (`attempts-exhausted`), or the rate limit (`confirm-rate-limit`) |
 
 A magic link activates the account **only through `POST`**. Opening the link with `GET`
 changes nothing, so mail scanners and previews cannot consume the token.
