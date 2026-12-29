@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -31,7 +32,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
         JsonElement operation = Path(await DocumentAsync(), "/auth/register");
 
         Assert.Equal(
-            ["201", "202", "400", "403", "409", "429", "503"],
+            ["201", "202", "400", "403", "409", "415", "429", "503"],
             Statuses(operation));
     }
 
@@ -40,7 +41,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/register/confirm");
 
-        Assert.Equal(["200", "400", "403", "429"], Statuses(operation));
+        Assert.Equal(["200", "400", "403", "415", "429"], Statuses(operation));
     }
 
     [Fact]
@@ -48,7 +49,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/register/resend");
 
-        Assert.Equal(["202", "400", "403", "429", "503"], Statuses(operation));
+        Assert.Equal(["202", "400", "403", "415", "429", "503"], Statuses(operation));
     }
 
     [Fact]
@@ -56,7 +57,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/login");
 
-        Assert.Equal(["202", "204", "400", "401", "403", "429", "503"], Statuses(operation));
+        Assert.Equal(["202", "204", "400", "401", "403", "415", "429", "503"], Statuses(operation));
     }
 
     [Fact]
@@ -64,7 +65,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/login/confirm");
 
-        Assert.Equal(["204", "400", "401", "403", "429", "503"], Statuses(operation));
+        Assert.Equal(["204", "400", "401", "403", "415", "429", "503"], Statuses(operation));
     }
 
     [Fact]
@@ -72,7 +73,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
     {
         JsonElement operation = Path(await DocumentAsync(), "/auth/login/resend");
 
-        Assert.Equal(["202", "400", "403", "429", "503"], Statuses(operation));
+        Assert.Equal(["202", "400", "403", "415", "429", "503"], Statuses(operation));
     }
 
     [Fact]
@@ -112,7 +113,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
         JsonElement operation = Path(await DocumentAsync(), "/auth/register");
 
         JsonElement media = operation.GetProperty("responses").GetProperty("409")
-            .GetProperty("content").GetProperty("application/json");
+            .GetProperty("content").GetProperty("application/problem+json");
 
         Assert.Equal(
             "#/components/schemas/ProblemDocument",
@@ -144,7 +145,7 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
             JsonElement operation = Path(document, path);
 
             JsonElement media = operation.GetProperty("responses").GetProperty("403")
-                .GetProperty("content").GetProperty("application/json");
+                .GetProperty("content").GetProperty("application/problem+json");
             Assert.Equal(
                 "#/components/schemas/ProblemDocument",
                 media.GetProperty("schema").GetProperty("$ref").GetString());
@@ -171,6 +172,30 @@ public class AuthOpenApiTests(WebApplicationFactory<Program> factory)
         Assert.Contains("urn:fedept:auth:login-rate-limit", description);
         Assert.Contains("urn:fedept:auth:login-failure-limit", description);
         Assert.Contains("Retry-After", description);
+    }
+
+    [Fact]
+    public async Task EverySchemaReferenceResolves()
+    {
+        JsonElement document = await DocumentAsync();
+        JsonElement schemas = document.GetProperty("components").GetProperty("schemas");
+
+        foreach (Match match in Regex.Matches(document.GetRawText(), "#/components/schemas/(\\w+)"))
+        {
+            Assert.True(schemas.TryGetProperty(match.Groups[1].Value, out _), match.Value);
+        }
+    }
+
+    [Theory]
+    [InlineData("/auth/login")]
+    [InlineData("/auth/login/resend")]
+    public async Task MailFailure503_DocumentsProblemAndTicketBodies(string path)
+    {
+        JsonElement content = Path(await DocumentAsync(), path)
+            .GetProperty("responses").GetProperty("503").GetProperty("content");
+
+        Assert.True(content.TryGetProperty("application/problem+json", out _));
+        Assert.True(content.TryGetProperty("application/json", out _));
     }
 
     [Fact]
