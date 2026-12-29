@@ -203,6 +203,19 @@ public class ConfirmHandlerTests
     }
 
     [Fact]
+    public async Task ConfirmAsync_ConsumeLost_RollsTheActivationBack()
+    {
+        var w = new FakeUnitOfWork();
+        var c = new FakeChallenges { Attempt = Live(1), ConsumeResult = false };
+
+        var r = await Build(new FakeUsers(), c, w).ConfirmAsync(AttemptId, CorrectCode, null, default);
+
+        Assert.IsType<ConfirmResult.InvalidCode>(r);
+        Assert.Equal(1, w.TransactionCount);
+        Assert.Equal(0, w.CommittedCount);
+    }
+
+    [Fact]
     public async Task ConfirmAsync_CorrectCode_SpendsNoAttempt()
     {
         var c = new FakeChallenges { Attempt = Live(1) };

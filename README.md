@@ -146,7 +146,7 @@ changes nothing, so mail scanners and previews cannot consume the token.
 | `400` | Validation failed |
 | `401` | Unknown email, wrong password or inactive account, all alike (`invalid-credentials`) |
 | `429` | Rate limit or resend pause (`login-rate-limit`), or too many failures (`login-failure-limit`), with `Retry-After` |
-| `503` | Database or token signing unavailable (`service-unavailable`), or email not sent (ticket body) |
+| `503` | Database or token signing unavailable (`service-unavailable`), or email not sent (`confirmationRequired`, `method`, `attemptId`, `retryAfterSeconds`) |
 
 Too many failures means `Login:FailureLimit` failed attempts for one email from one IP
 within `Login:FailureWindowMinutes`. The counter is kept in memory.
@@ -175,7 +175,7 @@ never both.
 | `202` | A new code or link was sent |
 | `400` | Invalid request, or the attempt is unknown, used, or its account is inactive (`code-invalid`) |
 | `429` | Resend pause or rate limit (`resend-rate-limit`), or attempt used up (`attempts-exhausted`) |
-| `503` | Database unavailable, or email not sent (ticket body) |
+| `503` | Database unavailable, or email not sent (same body as login) |
 
 ### `POST /auth/refresh`
 
@@ -257,8 +257,8 @@ secrets or environment variables (`Jwt__AccessSecret`).
 | `Resend:CooldownSeconds` | Minimum gap between two sends |
 | `Resend:PerMinute` | Resend requests per IP per minute |
 | `Audit:UnknownUserKey` | Secret. HMAC key that pseudonymizes unknown emails in the audit log |
-| `Security:WorkFactor` | BCrypt cost, 4 to 31. Defaults to 12 |
-| `Email:ConfirmationLinkBaseUrl` | Page the registration link points at. The page must `POST` the token |
+| `Security:WorkFactor` | BCrypt cost, 12 to 31. Defaults to 12 |
+| `Email:ConfirmationLinkBaseUrl` | Page the registration link points at; the token is appended as `#token=`. The page must `POST` it |
 | `Email:LoginConfirmationLinkBaseUrl` | Page the sign-in link points at; the token is appended as `#token=` |
 | `Smtp:Host` / `Port` / `From` / `Security` | SMTP endpoint; defaults match Mailpit |
 | `Cors:TrustedOrigin` | Frontend origin (`scheme://host[:port]`); empty for same origin |

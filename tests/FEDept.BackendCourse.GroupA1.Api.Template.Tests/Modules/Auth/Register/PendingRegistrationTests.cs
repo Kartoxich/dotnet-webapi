@@ -25,8 +25,9 @@ public class PendingRegistrationTests
         Microsoft.Extensions.Options.Options.Create(
             new RegistrationOptions { PerMinute = 5, RequireConfirmation = true, Method = method });
 
-    private static ChallengeDelivery Delivery(IEmailSender mail, FakeChallenges challenges, string method = "otp") =>
-        new(challenges, TestMailer.Create(mail), Options, ResendOpts,
+    private static ChallengeDelivery Delivery(
+        IEmailSender mail, FakeChallenges challenges, FakeUnitOfWork work, string method = "otp") =>
+        new(challenges, TestMailer.Create(mail), work, Options, ResendOpts,
             RegistrationOpts(method), TimeProvider.System, new CapturingAudit());
 
     private static PendingRegistration Build(
@@ -34,7 +35,7 @@ public class PendingRegistrationTests
         FakeChallenges challenges,
         FakeUnitOfWork work,
         string method = "otp") =>
-        new(Delivery(mail, challenges, method), work);
+        new(Delivery(mail, challenges, work, method), work);
 
     private static User PendingUser() =>
         User.Register("user@example.com", "hash", requireConfirmation: true);

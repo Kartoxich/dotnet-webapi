@@ -14,9 +14,8 @@ public sealed class MagicLinkEmailTemplate(IOptions<EmailOptions> emailOptions) 
 
     public (string Subject, string Body) Render(string secret, TimeSpan ttl) => (
         "Confirm your email",
-        $"Your confirmation token is {secret}.\r\n\r\n" +
-        $"Open this page and enter it:\r\n" +
-        $"{_emailOptions.ConfirmationLinkBaseUrl}\r\n\r\n" +
+        $"Open this link to confirm your email:\r\n" +
+        $"{_emailOptions.ConfirmationLinkBaseUrl}#token={secret}\r\n\r\n" +
         $"It expires in {ttl.TotalMinutes:0} minutes.\r\n\r\n" +
         "If you did not request this, ignore this email.");
 }

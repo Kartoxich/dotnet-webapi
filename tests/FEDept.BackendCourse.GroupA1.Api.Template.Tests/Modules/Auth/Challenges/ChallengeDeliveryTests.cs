@@ -29,7 +29,7 @@ public class ChallengeDeliveryTests
 
     private static ChallengeDelivery Build(
         FakeChallenges challenges, IEmailSender mail, string method = "otp") =>
-        new(challenges, TestMailer.Create(mail), Options, ResendOpts, RegistrationOpts(method),
+        new(challenges, TestMailer.Create(mail), new FakeUnitOfWork(), Options, ResendOpts, RegistrationOpts(method),
             TimeProvider.System, new CapturingAudit());
 
     [Fact]

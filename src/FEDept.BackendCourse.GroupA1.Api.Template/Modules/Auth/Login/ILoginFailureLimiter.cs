@@ -2,9 +2,12 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 
 public interface ILoginFailureLimiter
 {
-    /// <summary>Time left until the pair may try again, or <c>null</c> when it is not blocked.</summary>
-    TimeSpan? RetryAfter(string normalizedEmail, string clientIp);
+    /// <summary>
+    /// Counts a check as failed before it runs, so parallel requests cannot pass the limit together.
+    /// Returns the time left when the pair is blocked, otherwise <c>null</c>.
+    /// </summary>
+    TimeSpan? TryReserve(string normalizedEmail, string clientIp);
 
-    /// <summary>Counts one failed attempt.</summary>
-    void RecordFailure(string normalizedEmail, string clientIp);
+    /// <summary>Gives the reserved slot back: the check did not fail.</summary>
+    void Release(string normalizedEmail, string clientIp);
 }

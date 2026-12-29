@@ -24,20 +24,51 @@ public sealed class LoginFailureLimiter(
         return entry.Count >= options.Value.FailureLimit && remaining > TimeSpan.Zero ? remaining : null;
     }
 
-    public void RecordFailure(string normalizedEmail, string clientIp)
+    public TimeSpan? TryReserve(string normalizedEmail, string clientIp)
+    {
+        var key = Key(normalizedEmail, clientIp);
+
+        lock (_gate)
+        {
+            if (RetryAfter(normalizedEmail, clientIp) is { } retryAfter)
+            {
+                return retryAfter;
+            }
+
+            DateTimeOffset now = time.GetUtcNow();
+            Entry next = cache.TryGetValue(key, out Entry? current) && current is not null && current.ExpiresAt > now
+                ? current with { Count = current.Count + 1 }
+                : new Entry(1, now.AddMinutes(options.Value.FailureWindowMinutes));
+
+            Store(key, next, now);
+            return null;
+        }
+    }
+
+    public void Release(string normalizedEmail, string clientIp)
     {
         var key = Key(normalizedEmail, clientIp);
 
         lock (_gate)
         {
             DateTimeOffset now = time.GetUtcNow();
-            Entry next = cache.TryGetValue(key, out Entry? current) && current is not null && current.ExpiresAt > now
-                ? current with { Count = current.Count + 1 }
-                : new Entry(1, now.AddMinutes(options.Value.FailureWindowMinutes));
+            if (!cache.TryGetValue(key, out Entry? current) || current is null || current.ExpiresAt <= now)
+            {
+                return;
+            }
 
-            cache.Set(key, next, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = next.ExpiresAt - now });
+            if (current.Count <= 1)
+            {
+                cache.Remove(key);
+                return;
+            }
+
+            Store(key, current with { Count = current.Count - 1 }, now);
         }
     }
+
+    private void Store(string key, Entry entry, DateTimeOffset now) =>
+        cache.Set(key, entry, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = entry.ExpiresAt - now });
 
     private static string Key(string normalizedEmail, string clientIp) => $"login-failures:{normalizedEmail}|{clientIp}";
 }

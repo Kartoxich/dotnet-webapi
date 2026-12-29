@@ -54,9 +54,14 @@ public class RegisterHandlerTests
         FakeUnitOfWork? w = null,
         bool requireConfirmation = true,
         string method = "otp") =>
-        new(new ChallengeDelivery(c ?? new FakeChallenges(), TestMailer.Create(mail), Options, ResendOpts,
-                RegistrationOpts(requireConfirmation, method), TimeProvider.System, new CapturingAudit()),
-            w ?? new FakeUnitOfWork());
+        BuildPending(mail, c ?? new FakeChallenges(), w ?? new FakeUnitOfWork(),
+            RegistrationOpts(requireConfirmation, method));
+
+    private static PendingRegistration BuildPending(
+        IEmailSender mail, FakeChallenges c, FakeUnitOfWork w, IOptions<RegistrationOptions> registration) =>
+        new(new ChallengeDelivery(c, TestMailer.Create(mail), w, Options, ResendOpts,
+                registration, TimeProvider.System, new CapturingAudit()),
+            w);
 
     [Fact]
     public async Task RegisterAsync_MagicLink_SendsALinkAndNoAttemptId()
@@ -183,7 +188,7 @@ public class RegisterHandlerTests
             Build(new FakeUsers(), new FakeEmailSender(), challenges, w)
                 .RegisterAsync("user@example.com", "secret12", default));
 
-        Assert.Equal(2, w.SaveCount);
+        Assert.Equal(1, w.SaveCount);
     }
 
     [Fact]

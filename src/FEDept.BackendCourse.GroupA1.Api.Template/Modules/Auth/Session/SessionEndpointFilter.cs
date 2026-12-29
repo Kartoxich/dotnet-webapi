@@ -1,3 +1,4 @@
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
@@ -23,7 +24,7 @@ public sealed class SessionEndpointFilter(
                 return await next(context);
 
             case SessionResult.Invalid invalid:
-                audit.Write(LogLevel.Warning, AuthAuditEvents.AccessRejected, new AuditFields(Reason: invalid.Reason.ToString()));
+                audit.Write(LogLevel.Warning, AuthAuditEvents.AccessRejected, new AuditFields(Reason: invalid.Reason.ToAuditReason()));
                 return AuthProblems.InvalidSession();
 
             case SessionResult.Unavailable unavailable:

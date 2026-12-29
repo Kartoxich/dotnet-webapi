@@ -7,14 +7,14 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Infrastructure.Configu
 public class SecurityOptionsTests
 {
     [Theory]
-    [InlineData("4")]
     [InlineData("12")]
+    [InlineData("13")]
     [InlineData("31")]
     public void InRange_Binds(string value) =>
         Assert.Equal(int.Parse(value), Bind<SecurityOptions>(("Security:WorkFactor", value)).WorkFactor);
 
     [Theory]
-    [InlineData("3")]
+    [InlineData("11")]
     [InlineData("32")]
     [InlineData("0")]
     public void OutOfRange_Throws(string value) =>

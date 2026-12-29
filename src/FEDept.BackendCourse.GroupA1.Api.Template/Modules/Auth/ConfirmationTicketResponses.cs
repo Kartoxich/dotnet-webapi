@@ -14,7 +14,13 @@ public static class ConfirmationTicketResponses
             ResendAfterSeconds: (int)ticket.ResendAfter.TotalSeconds);
 
     public static IResult MailFailed(ConfirmationTicket ticket) =>
-        Results.Json(From(ticket), statusCode: StatusCodes.Status503ServiceUnavailable);
+        Results.Json(
+            new ConfirmationMailFailedResponse(
+                ConfirmationRequired: true,
+                Method: ticket.Method.ToColumn(),
+                AttemptId: ticket.AttemptId,
+                RetryAfterSeconds: (int)ticket.ResendAfter.TotalSeconds),
+            statusCode: StatusCodes.Status503ServiceUnavailable);
 
     public static ConfirmationTicketResponse Neutral() =>
         new(

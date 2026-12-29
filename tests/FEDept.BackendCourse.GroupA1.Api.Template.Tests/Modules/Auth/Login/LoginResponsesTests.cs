@@ -104,8 +104,9 @@ public class LoginResponsesTests
         var (result, response) = Map(new LoginResult.MailFailed(ticket));
 
         Assert.Equal(503, ((IStatusCodeHttpResult)result).StatusCode);
-        var body = Assert.IsType<ConfirmationTicketResponse>(((IValueHttpResult)result).Value);
+        var body = Assert.IsType<ConfirmationMailFailedResponse>(((IValueHttpResult)result).Value);
         Assert.Equal(ticket.AttemptId, body.AttemptId);
+        Assert.Equal((int)ticket.ResendAfter.TotalSeconds, body.RetryAfterSeconds);
         Assert.Equal(0, response.Headers.SetCookie.Count);
     }
 }

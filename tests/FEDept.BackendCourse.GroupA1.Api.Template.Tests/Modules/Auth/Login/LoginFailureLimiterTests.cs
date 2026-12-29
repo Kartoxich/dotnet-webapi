@@ -24,7 +24,7 @@ public sealed class LoginFailureLimiterTests : IDisposable
     {
         for (var i = 0; i < times; i++)
         {
-            _limiter.RecordFailure(email, ip);
+            _limiter.TryReserve(email, ip);
         }
     }
 
@@ -114,7 +114,7 @@ public sealed class LoginFailureLimiterTests : IDisposable
     [Fact]
     public async Task ParallelFailures_AreAllCounted()
     {
-        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Task.Run(() => _limiter.RecordFailure(Email, Ip))));
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Task.Run(() => _limiter.TryReserve(Email, Ip))));
 
         Assert.NotNull(_limiter.RetryAfter(Email, Ip));
     }

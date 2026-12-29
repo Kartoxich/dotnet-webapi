@@ -43,12 +43,19 @@ public sealed class JwtServiceTests
         string audience = Audience,
         DateTime? expires = null,
         bool noExpiry = false,
-        DateTime? notBefore = null)
+        DateTime? notBefore = null,
+        bool noIssuedAt = false)
     {
         var claims = new List<Claim> { new(JwtRegisteredClaimNames.Sub, sub ?? _userId.ToString()) };
         if (tokenUse is not null)
         {
             claims.Add(new Claim(JwtService.TokenUseClaim, tokenUse));
+        }
+
+        if (!noIssuedAt)
+        {
+            claims.Add(new Claim(JwtRegisteredClaimNames.Iat,
+                EpochTime.GetIntDate(Now).ToString(), ClaimValueTypes.Integer64));
         }
 
         var credentials = new SigningCredentials(
@@ -251,6 +258,10 @@ public sealed class JwtServiceTests
             Assert.Equal(TokenFailure.Malformed, sut.ValidateRefresh(input).Failure);
         }
     }
+
+    [Fact]
+    public void TokenWithoutIssuedAt_IsRejected() =>
+        Assert.Equal(TokenFailure.Claims, Create().ValidateAccess(Forge(noIssuedAt: true)).Failure);
 
     [Fact]
     public void Skew_25sInside_35sOutside()

@@ -48,7 +48,7 @@ public class RegistrationEmailTemplateTests
 
         (string subject, string body) = new MagicLinkEmailTemplate(Email()).Render(token, Ttl);
 
-        Assert.Contains(token, body);
+        Assert.Contains($"#token={token}", body);
         Assert.Contains("http://localhost:4200/register/confirm", body);
         Assert.DoesNotContain("/login/", body);
         Assert.Contains("15 minutes", body);

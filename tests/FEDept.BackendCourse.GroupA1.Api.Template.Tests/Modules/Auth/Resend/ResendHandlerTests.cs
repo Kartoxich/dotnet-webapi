@@ -27,14 +27,14 @@ public class ResendHandlerTests
             new RegistrationOptions { PerMinute = 5, RequireConfirmation = true, Method = method });
 
     private static ChallengeDelivery Delivery(
-        FakeChallenges c, IEmailSender mail, string method = "otp") =>
-        new(c, TestMailer.Create(mail), Options, ResendOpts, RegistrationOpts(method), TimeProvider.System,
+        FakeChallenges c, IEmailSender mail, FakeUnitOfWork w, string method = "otp") =>
+        new(c, TestMailer.Create(mail), w, Options, ResendOpts, RegistrationOpts(method), TimeProvider.System,
             new CapturingAudit());
 
     private static ResendHandler Build(
         FakeUsers u, FakeChallenges c, IEmailSender? mail = null, FakeUnitOfWork? w = null,
         string method = "otp") =>
-        new(u, Delivery(c, mail ?? new FakeEmailSender(), method), w ?? new FakeUnitOfWork(),
+        new(u, Delivery(c, mail ?? new FakeEmailSender(), w ?? new FakeUnitOfWork(), method),
             ResendOpts, new CapturingAudit());
 
     [Fact]

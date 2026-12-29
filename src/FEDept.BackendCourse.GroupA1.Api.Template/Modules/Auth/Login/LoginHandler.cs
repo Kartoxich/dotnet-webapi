@@ -26,13 +26,30 @@ public sealed class LoginHandler(
             return new LoginResult.InvalidRequest(errors);
         }
 
-        if (limiter.RetryAfter(normalizedEmail, clientIp) is { } retryAfter)
+        if (limiter.TryReserve(normalizedEmail, clientIp) is { } retryAfter)
         {
             audit.Write(LogLevel.Warning, AuthAuditEvents.LoginFailureLimited,
                 new AuditFields(UserId: audit.UnknownUserId(normalizedEmail)));
             return new LoginResult.FailureLimited(retryAfter);
         }
 
+        var failed = false;
+        try
+        {
+            return await CheckAsync(normalizedEmail, password!, result => failed = result, ct);
+        }
+        finally
+        {
+            if (!failed)
+            {
+                limiter.Release(normalizedEmail, clientIp);
+            }
+        }
+    }
+
+    private async Task<LoginResult> CheckAsync(
+        string normalizedEmail, string password, Action<bool> markFailed, CancellationToken ct)
+    {
         LoginUser? user;
         try
         {
@@ -46,7 +63,7 @@ public sealed class LoginHandler(
         bool passwordValid;
         try
         {
-            passwordValid = hasher.Verify(password!, user?.PasswordHash ?? dummyHash.Value);
+            passwordValid = hasher.Verify(password, user?.PasswordHash ?? dummyHash.Value);
         }
         catch (Exception e)
         {
@@ -55,25 +72,27 @@ public sealed class LoginHandler(
 
         if (user is null)
         {
-            return Failed(UnknownUser, audit.UnknownUserId(normalizedEmail), normalizedEmail, clientIp);
+            markFailed(true);
+            return Failed(UnknownUser, audit.UnknownUserId(normalizedEmail));
         }
 
         if (!passwordValid)
         {
-            return Failed(BadPassword, user.Id, normalizedEmail, clientIp);
+            markFailed(true);
+            return Failed(BadPassword, user.Id);
         }
 
         if (user.Status != UserStatus.Active)
         {
-            return Failed(Inactive, user.Id, normalizedEmail, clientIp);
+            markFailed(true);
+            return Failed(Inactive, user.Id);
         }
 
         return await completion.CompleteAsync(user.Id, ct);
     }
 
-    private LoginResult Failed(string reason, AuditUserId userId, string normalizedEmail, string clientIp)
+    private LoginResult Failed(string reason, AuditUserId userId)
     {
-        limiter.RecordFailure(normalizedEmail, clientIp);
         audit.Write(LogLevel.Warning, AuthAuditEvents.LoginFailed, new AuditFields(UserId: userId, Reason: reason));
         return new LoginResult.InvalidCredentials();
     }

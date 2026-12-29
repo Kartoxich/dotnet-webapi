@@ -8,10 +8,24 @@ public sealed class AttemptConfirmation(
     IUnitOfWork unitOfWork,
     IAuthAudit audit) : IAttemptConfirmation
 {
-    public Task<ConfirmResult> ConfirmAsync(AttemptInfo attempt, CancellationToken ct) =>
-        unitOfWork.InTransactionAsync(token => ActivateAndConsumeAsync(attempt, token), ct);
+    private sealed class AttemptLostException : Exception;
 
-    private async Task<ConfirmResult> ActivateAndConsumeAsync(AttemptInfo attempt, CancellationToken ct)
+    public async Task<ConfirmResult> ConfirmAsync(AttemptInfo attempt, ChallengeMethod method, CancellationToken ct)
+    {
+        try
+        {
+            return await unitOfWork.InTransactionAsync(
+                token => ActivateAndConsumeAsync(attempt, method.ToColumn(), token), ct);
+        }
+        catch (AttemptLostException)
+        {
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(
+                UserId: attempt.UserId, Method: method.ToColumn(), AttemptId: attempt.Id, Reason: "consume_lost"));
+            return new ConfirmResult.InvalidCode();
+        }
+    }
+
+    private async Task<ConfirmResult> ActivateAndConsumeAsync(AttemptInfo attempt, string method, CancellationToken ct)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
@@ -19,20 +33,18 @@ public sealed class AttemptConfirmation(
         if (activated is null)
         {
             audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected,
-                new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "activation_lost"));
+                new AuditFields(UserId: attempt.UserId, Method: method, AttemptId: attempt.Id, Reason: "activation_lost"));
             return new ConfirmResult.InvalidCode();
         }
 
         if (!await challenges.TryMarkConsumedAsync(attempt.Id, ct))
         {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected,
-                new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "consume_lost"));
-            return new ConfirmResult.InvalidCode();
+            throw new AttemptLostException();
         }
 
         await unitOfWork.SaveChangesAsync(ct);
         audit.Write(LogLevel.Information, AuthAuditEvents.ConfirmSucceeded,
-            new AuditFields(UserId: activated.Id, AttemptId: attempt.Id));
+            new AuditFields(UserId: activated.Id, Method: method, AttemptId: attempt.Id));
         return new ConfirmResult.Succeeded(activated.Id, activated.Email);
     }
 }

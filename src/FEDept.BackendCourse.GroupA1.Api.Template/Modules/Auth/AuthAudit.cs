@@ -22,8 +22,16 @@ public sealed class AuthAudit(
             level,
             exception,
             "{Event} user={UserId} method={Method} attempt={AttemptId} result={Result} reason={Reason} request={RequestId}",
-            auditEvent, f.UserId, f.Method, f.AttemptId, f.Result, f.Reason, http.HttpContext?.TraceIdentifier);
+            auditEvent, f.UserId, f.Method, f.AttemptId, f.Result ?? ResultOf(auditEvent), f.Reason, http.HttpContext?.TraceIdentifier);
     }
+
+    private static string ResultOf(string auditEvent) =>
+        auditEvent.EndsWith(".succeeded", StringComparison.Ordinal)
+        || auditEvent is AuthAuditEvents.ConfirmationSent
+            or AuthAuditEvents.LoginChallengeCreated
+            or AuthAuditEvents.Logout
+            ? "success"
+            : "failure";
 
     public AuditUserId UnknownUserId(string normalizedEmail)
     {

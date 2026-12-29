@@ -85,6 +85,11 @@ public sealed class JwtService : IJwtService
             return JwtCheckResult.Fail(TokenFailure.TokenUse);
         }
 
+        if (!long.TryParse(principal.FindFirst(JwtRegisteredClaimNames.Iat)?.Value, CultureInfo.InvariantCulture, out _))
+        {
+            return JwtCheckResult.Fail(TokenFailure.Claims);
+        }
+
         return Guid.TryParse(principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId)
                && userId != Guid.Empty
             ? JwtCheckResult.Success(userId)

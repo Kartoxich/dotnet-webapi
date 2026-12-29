@@ -11,18 +11,24 @@ public sealed class ChallengeRepository(AppDbContext db) : IChallengeIssuer, ICh
     public async Task<IssuedChallenge> IssueAsync(
         Guid userId, ChallengeIssuance challenge, TimeSpan cooldown, CancellationToken ct)
     {
-        RegistrationChallenge? live = await db.RegistrationChallenges
-            .SingleOrDefaultAsync(c => c.UserId == userId && c.ConsumedAt == null, ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {userId} FOR UPDATE", ct);
+
+        RegistrationChallenge? latest = await db.RegistrationChallenges
+            .Where(c => c.UserId == userId)
+            .OrderByDescending(c => c.LastSentAt)
+            .FirstOrDefaultAsync(ct);
+
+        if (latest is not null && latest.LastSentAt > challenge.IssuedAt - cooldown)
+        {
+            return new IssuedChallenge(CodeIssue.Throttled, latest.Id);
+        }
+
+        RegistrationChallenge? live = latest is { ConsumedAt: null } ? latest : null;
 
         if (live is null)
         {
             Add(userId, challenge);
             return new IssuedChallenge(CodeIssue.Issued, challenge.Id);
-        }
-
-        if (live.LastSentAt > challenge.IssuedAt - cooldown)
-        {
-            return new IssuedChallenge(CodeIssue.Throttled, live.Id);
         }
 
         live.LastSentAt = challenge.IssuedAt;

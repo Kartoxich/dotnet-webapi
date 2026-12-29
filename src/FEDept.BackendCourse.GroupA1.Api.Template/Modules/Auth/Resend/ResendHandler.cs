@@ -10,7 +10,6 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 public sealed class ResendHandler(
     IUserLookupRepository users,
     IChallengeDelivery delivery,
-    IUnitOfWork unitOfWork,
     IOptions<ResendOptions> resendOptions,
     IAuthAudit audit)
 {
@@ -40,7 +39,7 @@ public sealed class ResendHandler(
 
         return await delivery.DeliverAsync(userId.Value, normalized, cooldown, ct) switch
         {
-            ChallengeDeliveryResult.Sent sent => await AcceptedAsync(sent.Ticket, ct),
+            ChallengeDeliveryResult.Sent sent => Accepted(sent.Ticket),
 
             ChallengeDeliveryResult.Throttled throttled => Throttled(userId.Value, throttled.RetryAfter),
 
@@ -50,10 +49,8 @@ public sealed class ResendHandler(
         };
     }
 
-    private async Task<ResendResult> AcceptedAsync(ConfirmationTicket ticket, CancellationToken ct)
+    private ResendResult Accepted(ConfirmationTicket ticket)
     {
-        await unitOfWork.SaveChangesAsync(ct);
-
         audit.Write(LogLevel.Information, AuthAuditEvents.ResendSucceeded);
         return new ResendResult.Accepted(ticket);
     }

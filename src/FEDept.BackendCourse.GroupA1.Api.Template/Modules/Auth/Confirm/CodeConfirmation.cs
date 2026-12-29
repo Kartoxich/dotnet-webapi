@@ -16,7 +16,7 @@ public sealed class CodeConfirmation(
     {
         if (request.AttemptId is not { } attemptId)
         {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Reason: "missing_attempt_id"));
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), Reason: "missing_attempt_id"));
             return new ConfirmResult.InvalidCode();
         }
 
@@ -24,14 +24,14 @@ public sealed class CodeConfirmation(
         if (attempt is null)
         {
             audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected,
-                new AuditFields(AttemptId: attemptId, Reason: "no_live_attempt"));
+                new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), AttemptId: attemptId, Reason: "no_live_attempt"));
             return new ConfirmResult.InvalidCode();
         }
 
         if (attempt.Attempts >= _codeOptions.MaxAttempts)
         {
             audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmAttemptsExhausted,
-                new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id));
+                new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), UserId: attempt.UserId, AttemptId: attempt.Id));
             return new ConfirmResult.AttemptsExhausted();
         }
 
@@ -41,7 +41,7 @@ public sealed class CodeConfirmation(
             return await ChargeWrongAttemptAsync(attempt, ct);
         }
 
-        return await attemptConfirmation.ConfirmAsync(attempt, ct);
+        return await attemptConfirmation.ConfirmAsync(attempt, ChallengeMethod.Otp, ct);
     }
 
     private async Task<ConfirmResult> ChargeWrongAttemptAsync(AttemptInfo attempt, CancellationToken ct)
@@ -49,20 +49,20 @@ public sealed class CodeConfirmation(
         if (!await challenges.RegisterWrongAttemptAsync(attempt.Id, _codeOptions.MaxAttempts, ct))
         {
             audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmCodeMismatch,
-                new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "charge_lost"));
+                new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "charge_lost"));
             return new ConfirmResult.InvalidCode();
         }
 
         if (attempt.Attempts + 1 >= _codeOptions.MaxAttempts)
         {
             audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmAttemptsExhausted,
-                new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "limit_reached"));
+                new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "limit_reached"));
             // The last wrong code is still a wrong code; only the next request is "exhausted".
             return new ConfirmResult.InvalidCode();
         }
 
         audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmCodeMismatch,
-            new AuditFields(UserId: attempt.UserId, AttemptId: attempt.Id));
+            new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), UserId: attempt.UserId, AttemptId: attempt.Id));
         return new ConfirmResult.InvalidCode();
     }
 }

@@ -63,7 +63,7 @@ public sealed class LoginConfirmHandler(
         {
             audit.Write(
                 LogLevel.Warning, AuthAuditEvents.LoginConfirmExpired,
-                new AuditFields(UserId: user.Id, AttemptId: attempt.Id));
+                new AuditFields(Method: attempt.Method.ToColumn(), UserId: user.Id, AttemptId: attempt.Id));
             return new LoginConfirmResult.InvalidCode();
         }
 
@@ -74,7 +74,7 @@ public sealed class LoginConfirmHandler(
 
             audit.Write(
                 LogLevel.Warning, AuthAuditEvents.LoginConfirmUserInactive,
-                new AuditFields(UserId: user.Id, AttemptId: attempt.Id));
+                new AuditFields(Method: attempt.Method.ToColumn(), UserId: user.Id, AttemptId: attempt.Id));
             return new LoginConfirmResult.InvalidCredentials();
         }
 
@@ -96,13 +96,13 @@ public sealed class LoginConfirmHandler(
 
                 audit.Write(
                     LogLevel.Information, AuthAuditEvents.LoginConfirmSucceeded,
-                    new AuditFields(UserId: user.Id, AttemptId: attempt.Id));
+                    new AuditFields(Method: attempt.Method.ToColumn(), UserId: user.Id, AttemptId: attempt.Id));
                 return new LoginConfirmResult.Success(issued.Tokens);
 
             case TokenIssueResult.Failed failed:
                 audit.Write(
                     LogLevel.Error, AuthAuditEvents.LoginConfirmUnavailable,
-                    new AuditFields(UserId: user.Id, AttemptId: attempt.Id, Reason: Signing), failed.Error);
+                    new AuditFields(Method: attempt.Method.ToColumn(), UserId: user.Id, AttemptId: attempt.Id, Reason: Signing), failed.Error);
                 return new LoginConfirmResult.Unavailable();
 
             default:
@@ -122,13 +122,13 @@ public sealed class LoginConfirmHandler(
             {
                 audit.Write(
                     LogLevel.Warning, AuthAuditEvents.LoginConfirmAttemptsExhausted,
-                    new AuditFields(UserId: userId, AttemptId: attempt.Id));
+                    new AuditFields(Method: attempt.Method.ToColumn(), UserId: userId, AttemptId: attempt.Id));
             }
         }
 
         audit.Write(
             LogLevel.Warning, AuthAuditEvents.LoginConfirmCodeMismatch,
-            new AuditFields(UserId: userId, AttemptId: attempt.Id));
+            new AuditFields(Method: attempt.Method.ToColumn(), UserId: userId, AttemptId: attempt.Id));
 
         return new LoginConfirmResult.InvalidCode();
     }

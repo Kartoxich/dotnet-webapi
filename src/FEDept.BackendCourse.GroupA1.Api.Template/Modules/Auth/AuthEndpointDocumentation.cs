@@ -112,8 +112,8 @@ public static class AuthEndpointDocumentation
             .WithRetryAfterHeader()
             .WithProblem(StatusCodes.Status503ServiceUnavailable,
                 $"The database or token signing is unavailable ({Urn}service-unavailable, problem body), " +
-                "or the sign-in email could not be sent (ticket body, so the client can resend).")
-            .WithTicketBody(StatusCodes.Status503ServiceUnavailable);
+                "or the sign-in email could not be sent (body with attemptId and retryAfterSeconds).")
+            .WithMailFailedBody(StatusCodes.Status503ServiceUnavailable);
 
     public static RouteHandlerBuilder WithLoginConfirmDocumentation(
         this RouteHandlerBuilder builder) =>
@@ -164,8 +164,8 @@ public static class AuthEndpointDocumentation
             .WithRetryAfterHeader()
             .WithProblem(StatusCodes.Status503ServiceUnavailable,
                 $"The database is unavailable ({Urn}service-unavailable, problem body), or the email " +
-                "could not be sent (ticket body, so the client can try again).")
-            .WithTicketBody(StatusCodes.Status503ServiceUnavailable);
+                "could not be sent (body with attemptId and retryAfterSeconds).")
+            .WithMailFailedBody(StatusCodes.Status503ServiceUnavailable);
 
     public static RouteHandlerBuilder WithRefreshDocumentation(
         this RouteHandlerBuilder builder) =>
@@ -261,12 +261,29 @@ public static class AuthEndpointDocumentation
         });
 
     // A status can have one Produces<T> only, so the second body shape is added here.
-    private static RouteHandlerBuilder WithTicketBody(this RouteHandlerBuilder builder, int statusCode) =>
-        builder.WithResponse(statusCode, (response, context) =>
-            response.Content?.Add("application/json", new OpenApiMediaType
+    private static RouteHandlerBuilder WithMailFailedBody(this RouteHandlerBuilder builder, int statusCode) =>
+        builder.AddOpenApiOperationTransformer(async (operation, context, ct) =>
+        {
+            if (context.Document is not { } document ||
+                operation.Responses is null ||
+                !operation.Responses.TryGetValue(statusCode.ToString(), out var response) ||
+                response.Content is null)
             {
-                Schema = new OpenApiSchemaReference(nameof(ConfirmationTicketResponse), context.Document),
-            }));
+                return;
+            }
+
+            const string name = nameof(ConfirmationMailFailedResponse);
+            if (document.Components?.Schemas?.ContainsKey(name) != true)
+            {
+                document.AddComponent(name,
+                    await context.GetOrCreateSchemaAsync(typeof(ConfirmationMailFailedResponse), null, ct));
+            }
+
+            response.Content["application/json"] = new OpenApiMediaType
+            {
+                Schema = new OpenApiSchemaReference(name, document),
+            };
+        });
 
     private static RouteHandlerBuilder WithResponse(
         this RouteHandlerBuilder builder,

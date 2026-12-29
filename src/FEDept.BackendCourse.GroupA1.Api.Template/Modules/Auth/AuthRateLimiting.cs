@@ -1,7 +1,6 @@
 using System.Threading.RateLimiting;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
@@ -69,18 +68,12 @@ public static class AuthRateLimiting
                 context.HttpContext.RequestServices.GetRequiredService<IAuthAudit>().Write(
                     LogLevel.Warning, AuthAuditEvents.RateLimited, new AuditFields(Reason: policy ?? RegisterPolicyName));
 
-                var response = context.HttpContext.Response;
-                response.StatusCode = StatusCodes.Status429TooManyRequests;
+                Dictionary<string, string>? headers = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retry)
+                    ? new() { ["Retry-After"] = ((int)Math.Ceiling(retry.TotalSeconds)).ToString() }
+                    : null;
 
-                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retry))
-                {
-                    response.Headers.RetryAfter = ((int)Math.Ceiling(retry.TotalSeconds)).ToString();
-                }
-
-                await response.WriteAsJsonAsync(new ProblemDetails
-                {
-                    Type = type, Title = title, Status = StatusCodes.Status429TooManyRequests
-                }, ct);
+                await AuthProblem.Response(type, title, StatusCodes.Status429TooManyRequests, headers)
+                    .ExecuteAsync(context.HttpContext);
             };
         });
 

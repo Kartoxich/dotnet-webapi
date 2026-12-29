@@ -36,8 +36,9 @@ public class LoginResendResponsesTests
         IResult result = LoginResendResponses.From(new LoginResendResult.MailFailed(ticket));
 
         Assert.Equal(503, ((IStatusCodeHttpResult)result).StatusCode);
-        var body = Assert.IsType<ConfirmationTicketResponse>(((IValueHttpResult)result).Value);
+        var body = Assert.IsType<ConfirmationMailFailedResponse>(((IValueHttpResult)result).Value);
         Assert.Equal(ticket.AttemptId, body.AttemptId);
+        Assert.Equal((int)ticket.ResendAfter.TotalSeconds, body.RetryAfterSeconds);
     }
 
     [Theory]

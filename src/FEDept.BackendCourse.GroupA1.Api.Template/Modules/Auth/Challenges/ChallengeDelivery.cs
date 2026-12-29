@@ -9,6 +9,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 public sealed class ChallengeDelivery(
     IChallengeIssuer challenges,
     IConfirmationMailer mailer,
+    IUnitOfWork unitOfWork,
     IOptions<CodeOptions> codeOptions,
     IOptions<ResendOptions> resendOptions,
     IOptions<RegistrationOptions> registrationOptions,
@@ -20,7 +21,8 @@ public sealed class ChallengeDelivery(
     private readonly RegistrationOptions _registrationOptions = registrationOptions.Value;
 
     public async Task<ChallengeDeliveryResult> DeliverAsync(
-        Guid userId, string email, TimeSpan cooldown, CancellationToken ct)
+        Guid userId, string email, TimeSpan cooldown, CancellationToken ct,
+        Func<CancellationToken, Task>? beforeIssue = null)
     {
         ChallengeMethod method = ChallengeMethodExtensions.FromColumn(_registrationOptions.Method);
         TimeSpan ttl = TimeSpan.FromMinutes(_codeOptions.TtlMinutes);
@@ -29,7 +31,21 @@ public sealed class ChallengeDelivery(
         (ChallengeIssuance issuance, string secret) =
             ConfirmationChallenge.New(method, _codeOptions.KeyBytes, ttl, time);
 
-        IssuedChallenge issued = await challenges.IssueAsync(userId, issuance, cooldown, ct);
+        IssuedChallenge issued = await unitOfWork.InTransactionAsync(async token =>
+        {
+            if (beforeIssue is not null)
+            {
+                await beforeIssue(token);
+            }
+
+            IssuedChallenge result = await challenges.IssueAsync(userId, issuance, cooldown, token);
+            if (result.Outcome == CodeIssue.Issued)
+            {
+                await unitOfWork.SaveChangesAsync(token);
+            }
+
+            return result;
+        }, ct);
 
         if (issued.Outcome == CodeIssue.Throttled)
         {

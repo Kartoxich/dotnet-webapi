@@ -16,7 +16,7 @@ public sealed class RefreshHandler(
         switch (verified)
         {
             case SessionResult.Invalid invalid:
-                audit.Write(LogLevel.Warning, AuthAuditEvents.RefreshRejected, new AuditFields(Reason: invalid.Reason.ToString()));
+                audit.Write(LogLevel.Warning, AuthAuditEvents.RefreshRejected, new AuditFields(Reason: invalid.Reason.ToAuditReason()));
                 return new RefreshResult.InvalidSession();
 
             case SessionResult.Unavailable unavailable:

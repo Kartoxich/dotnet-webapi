@@ -17,7 +17,7 @@ public sealed class TokenConfirmation(
     {
         if (request.Token is not { } token || ConfirmationToken.Decode(token) is not { } raw)
         {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Reason: "malformed_token"));
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Method: ChallengeMethod.MagicLink.ToColumn(), Reason: "malformed_token"));
             return new ConfirmResult.InvalidCode();
         }
 
@@ -26,10 +26,10 @@ public sealed class TokenConfirmation(
 
         if (attempt is null)
         {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Reason: "no_live_attempt"));
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Method: ChallengeMethod.MagicLink.ToColumn(), Reason: "no_live_attempt"));
             return new ConfirmResult.InvalidCode();
         }
 
-        return await attemptConfirmation.ConfirmAsync(attempt, ct);
+        return await attemptConfirmation.ConfirmAsync(attempt, ChallengeMethod.MagicLink, ct);
     }
 }

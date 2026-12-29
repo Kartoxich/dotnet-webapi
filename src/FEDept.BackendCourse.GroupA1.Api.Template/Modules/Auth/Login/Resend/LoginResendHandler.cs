@@ -95,7 +95,7 @@ public sealed class LoginResendHandler(
         {
             audit.Write(
                 LogLevel.Information, AuthAuditEvents.LoginResendThrottled,
-                new AuditFields(UserId: user.Id, AttemptId: attempt.Id));
+                new AuditFields(Method: attempt.Method.ToColumn(), UserId: user.Id, AttemptId: attempt.Id));
             return Early(new LoginResendResult.Throttled(left));
         }
 

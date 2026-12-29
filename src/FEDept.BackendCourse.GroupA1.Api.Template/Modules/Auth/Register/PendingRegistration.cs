@@ -10,15 +10,5 @@ public sealed class PendingRegistration(
     IUnitOfWork unitOfWork) : IPendingRegistration
 {
     public Task<ChallengeDeliveryResult> IssueAsync(User user, CancellationToken ct) =>
-        unitOfWork.InTransactionAsync<ChallengeDeliveryResult>(async token =>
-        {
-            await unitOfWork.SaveOrThrowEmailTakenAsync(token);
-
-            ChallengeDeliveryResult result = await delivery.DeliverAsync(
-                user.Id, user.Email, TimeSpan.Zero, token);
-
-            await unitOfWork.SaveChangesAsync(token);
-
-            return result;
-        }, ct);
+        delivery.DeliverAsync(user.Id, user.Email, TimeSpan.Zero, ct, unitOfWork.SaveOrThrowEmailTakenAsync);
 }
