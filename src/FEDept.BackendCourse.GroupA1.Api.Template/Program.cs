@@ -39,7 +39,7 @@ app.Services.GetRequiredService<DummyPasswordHash>();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseExceptionHandler();
@@ -58,6 +58,10 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseMiddleware<HttpsOnlyMiddleware>();
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.UseMiddleware<CsrfMiddleware>();
 app.UseRateLimiter();
 

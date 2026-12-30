@@ -16,6 +16,7 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Refresh;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Session;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth;
@@ -27,6 +28,7 @@ public static class AuthModule
         .AddRegistration()
         .AddLogin()
         .AddSessions()
+        .AddSessionAuthentication()
         .AddEmail()
         .AddAuthRateLimiting()
         .AddAuthCors();
@@ -73,6 +75,17 @@ public static class AuthModule
         .AddSingleton<IPasswordHasher, BCryptPasswordHasher>()
         .AddSingleton<IJwtService, JwtService>()
         .AddSingleton<ITokenPairIssuer, TokenPairIssuer>();
+
+    private static IServiceCollection AddSessionAuthentication(this IServiceCollection services)
+    {
+        services
+            .AddAuthentication("session")
+            .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>("session", null);
+
+        services.AddAuthorization();
+
+        return services;
+    }
 
     private static IServiceCollection AddEmail(this IServiceCollection services) => services
         .AddScoped<ConfirmationMailer>()

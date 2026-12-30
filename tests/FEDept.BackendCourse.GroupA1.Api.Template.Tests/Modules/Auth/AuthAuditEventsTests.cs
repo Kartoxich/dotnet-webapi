@@ -17,7 +17,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
 public class AuthAuditEventsTests
 {
     private static readonly Type[] HandlerTypes =
-        [typeof(RegisterHandler), typeof(ConfirmHandler), typeof(ResendHandler), typeof(LoginHandler), typeof(LoginConfirmHandler), typeof(LoginResendHandler), typeof(DirectLoginCompletion), typeof(ConfirmationMailer), typeof(RefreshHandler), typeof(LogoutHandler), typeof(SessionEndpointFilter), typeof(ChallengeDelivery), typeof(AuthRateLimiting), typeof(CsrfMiddleware)];
+        [typeof(RegisterHandler), typeof(ConfirmHandler), typeof(ResendHandler), typeof(LoginHandler), typeof(LoginConfirmHandler), typeof(LoginResendHandler), typeof(DirectLoginCompletion), typeof(ConfirmationMailer), typeof(RefreshHandler), typeof(LogoutHandler), typeof(SessionAuthenticationHandler), typeof(ChallengeDelivery), typeof(AuthRateLimiting), typeof(CsrfMiddleware)];
 
     private static string[] Values() =>
         typeof(AuthAuditEvents)

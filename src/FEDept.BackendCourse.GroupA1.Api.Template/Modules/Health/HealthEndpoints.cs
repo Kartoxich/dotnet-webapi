@@ -25,6 +25,7 @@ public static class HealthEndpoints
                 return Results.Problem("database is unavailable",
                     statusCode: StatusCodes.Status503ServiceUnavailable);
             }
-        });
+        })
+        .AllowAnonymous();
     }
 }
