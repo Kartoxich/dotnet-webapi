@@ -8,7 +8,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Modules.Auth;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 
 internal sealed class FakeUsers
-    : IUserRegistrationRepository, IUserActivationRepository, IUserLookupRepository
+    : IUserRegistrationRepository
 {
     public Guid? IdByEmail { get; init; }
     public bool Pending { get; init; } = true;
@@ -23,14 +23,13 @@ internal sealed class FakeUsers
     public DateTimeOffset? ActivatedAt { get; private set; }
     public bool ActivationResult { get; init; } = true;
 
-    public Task<Guid> AddAsync(User user, CancellationToken ct)
+    public void Add(User user)
     {
         AddCalled = true;
         AddedId = user.Id;
         CreatedEmail = user.Email;
         CreatedHash = user.PasswordHash;
         CreatedStatus = user.Status;
-        return Task.FromResult(user.Id);
     }
     public Task<Guid?> FindIdByEmailAsync(string e, CancellationToken ct)
     { FindCalled = true; return Task.FromResult(IdByEmail); }
@@ -59,58 +58,62 @@ internal sealed class FakePasswordHasher : IPasswordHasher
     }
 }
 
-internal sealed class FakeChallenges : IChallengeIssuer, IChallengeAttempts
+/// A clock that stands still, so pauses can be asserted to the second.
+internal sealed class FixedTime : TimeProvider
 {
-    public AttemptInfo? Attempt { get; init; }
+    public static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
+
+    public override DateTimeOffset GetUtcNow() => Now;
+}
+
+internal sealed class FakeChallenges : IRegistrationChallenges
+{
+    public RegistrationChallenge? Attempt { get; init; }
     public CodeIssue IssueResult { get; init; } = CodeIssue.Issued;
-    public bool ConsumeResult { get; init; } = true;
-    public bool ChargeResult { get; init; } = true;
-    public bool MarkConsumedCalled { get; private set; }
+    public DateTimeOffset LatestSentAt { get; init; } = FixedTime.Now;
     public int IssueCalls { get; private set; }
-    public int WrongAttemptCalls { get; private set; }
-    public int? LastMaxAttempts { get; private set; }
-    public TimeSpan? LastCooldown { get; private set; }
     public Guid? LastAttemptId { get; private set; }
-    public ChallengeMethod? LastMethod { get; private set; }
     public byte[]? LastSecretHash { get; private set; }
-    public Guid? LastIssuedId { get; private set; }
     public Guid? LastUserId { get; private set; }
+    public RegistrationChallenge? Added { get; private set; }
+    public ChallengeMethod? LastMethod => Added?.Method;
+    public Guid? LastIssuedId => Added?.Id;
 
-    public byte[]? SecretHash { get; init; }
-
-    public Task<IssuedChallenge> IssueAsync(
-        Guid u, ChallengeIssuance challenge, TimeSpan c, CancellationToken ct)
+    public Task<LockedRegistration?> LockForUserAsync(Guid userId, CancellationToken ct)
     {
         IssueCalls++;
-        LastUserId = u;
-        LastCooldown = c;
-        LastMethod = challenge.Method;
-        LastSecretHash = challenge.SecretHash;
-        LastIssuedId = challenge.Id;
-        return Task.FromResult(new IssuedChallenge(IssueResult, challenge.Id));
+        LastUserId = userId;
+
+        RegistrationChallenge? latest = IssueResult == CodeIssue.Throttled
+            ? RegistrationChallenge.Start(userId, new ChallengeIssuance(
+                Guid.NewGuid(), ChallengeMethod.Otp, [1], LatestSentAt.AddMinutes(10), LatestSentAt))
+            : null;
+
+        return Task.FromResult(IssueResult == CodeIssue.NotPending
+            ? null
+            : new LockedRegistration(Owner(userId), latest));
     }
 
-    public Task<AttemptInfo?> FindLiveBySecretHashAsync(byte[] hash, CancellationToken ct)
+    public Task<LockedRegistrationAttempt?> LockAttemptAsync(Guid attemptId, CancellationToken ct)
     {
-        LastSecretHash = hash;
-        return Task.FromResult(SecretHash is null || hash.AsSpan().SequenceEqual(SecretHash)
-            ? Attempt
+        LastAttemptId = attemptId;
+        return Task.FromResult(Attempt is null
+            ? null
+            : new LockedRegistrationAttempt(Owner(Attempt.UserId), Attempt));
+    }
+
+    public Task<LockedRegistrationAttempt?> LockMagicLinkAsync(byte[] secretHash, CancellationToken ct)
+    {
+        LastSecretHash = secretHash;
+        return Task.FromResult(Attempt is { Method: ChallengeMethod.MagicLink }
+                               && secretHash.AsSpan().SequenceEqual(Attempt.SecretHash)
+            ? new LockedRegistrationAttempt(Owner(Attempt.UserId), Attempt)
             : null);
     }
 
-    public Task<AttemptInfo?> FindForCodeAsync(Guid attemptId, int maxAttempts, CancellationToken ct)
-    { LastAttemptId = attemptId; return Task.FromResult(Attempt); }
+    public void Add(RegistrationChallenge challenge) => Added = challenge;
 
-    public Task<bool> RegisterWrongAttemptAsync(Guid attemptId, byte[] hash, int maxAttempts, CancellationToken ct)
-    {
-        WrongAttemptCalls++;
-        LastMaxAttempts = maxAttempts;
-        LastAttemptId = attemptId;
-        return Task.FromResult(ChargeResult);
-    }
-
-    public Task<bool> TryMarkConsumedAsync(Guid attemptId, byte[] hash, CancellationToken ct)
-    { MarkConsumedCalled = true; LastAttemptId = attemptId; return Task.FromResult(ConsumeResult); }
+    private static LockedUser Owner(Guid id) => new(id, $"{id:N}@example.com", UserStatus.Pending);
 }
 
 internal sealed class FakeUnitOfWork : IUnitOfWork

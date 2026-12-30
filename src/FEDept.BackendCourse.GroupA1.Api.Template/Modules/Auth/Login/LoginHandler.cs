@@ -36,22 +36,26 @@ public sealed class LoginHandler(
             return new LoginResult.FailureLimited(retryAfter);
         }
 
-        var failed = false;
+        var countsAsFailure = false;
         try
         {
-            return await CheckAsync(normalizedEmail, password!, clientIp, result => failed = result, ct);
+            Checked outcome = await CheckAsync(normalizedEmail, password!, clientIp, ct);
+            countsAsFailure = outcome.CountsAsFailure;
+            return outcome.Result;
         }
         finally
         {
-            if (!failed)
+            if (!countsAsFailure)
             {
                 limiter.Release(normalizedEmail, clientIp);
             }
         }
     }
 
-    private async Task<LoginResult> CheckAsync(
-        string normalizedEmail, string password, string clientIp, Action<bool> markFailed, CancellationToken ct)
+    private sealed record Checked(LoginResult Result, bool CountsAsFailure = false);
+
+    private async Task<Checked> CheckAsync(
+        string normalizedEmail, string password, string clientIp, CancellationToken ct)
     {
         LoginUser? user;
         try
@@ -60,7 +64,7 @@ public sealed class LoginHandler(
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return Unavailable(e);
+            return new Checked(Unavailable(e));
         }
 
         bool passwordValid;
@@ -70,30 +74,27 @@ public sealed class LoginHandler(
         }
         catch (Exception e)
         {
-            return Unavailable(e);
+            return new Checked(Unavailable(e));
         }
 
         if (user is null)
         {
-            markFailed(true);
-            return Failed(UnknownUser, audit.UnknownUserId(normalizedEmail));
+            return new Checked(Failed(UnknownUser, audit.UnknownUserId(normalizedEmail)), CountsAsFailure: true);
         }
 
         limiter.Identify(normalizedEmail, clientIp, user.Id);
 
         if (!passwordValid)
         {
-            markFailed(true);
-            return Failed(BadPassword, user.Id);
+            return new Checked(Failed(BadPassword, user.Id), CountsAsFailure: true);
         }
 
         if (user.Status != UserStatus.Active)
         {
-            markFailed(true);
-            return Failed(Inactive, user.Id);
+            return new Checked(Failed(Inactive, user.Id), CountsAsFailure: true);
         }
 
-        return await completion.CompleteAsync(user.Id, ct);
+        return new Checked(await completion.CompleteAsync(user.Id, ct));
     }
 
     private LoginResult Failed(string reason, AuditUserId userId)

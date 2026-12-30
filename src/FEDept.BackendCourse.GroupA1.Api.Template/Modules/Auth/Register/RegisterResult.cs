@@ -10,6 +10,8 @@ public abstract record RegisterResult
 
     public sealed record Pending(ConfirmationTicket Ticket) : RegisterResult;
 
+    public sealed record EmailTaken : RegisterResult;
+
     public sealed record MailFailed : RegisterResult;
 
     public sealed record InvalidRequest(IReadOnlyDictionary<string, string[]> Errors) : RegisterResult;

@@ -16,12 +16,8 @@ public class ChallengeDeliveryTests
     private static readonly IOptions<CodeOptions> Options = Microsoft.Extensions.Options.Options.Create(
         new CodeOptions
         {
-            MaxAttempts = 5, PerMinute = 10,
-            TtlMinutes = 10, Key = "test-key-0123456789abcdef",
+            PerMinute = 10, Key = "test-key-0123456789abcdef",
         });
-
-    private static readonly IOptions<ResendOptions> ResendOpts = Microsoft.Extensions.Options.Options.Create(
-        new ResendOptions { CooldownSeconds = 60, PerMinute = 5 });
 
     private static IOptions<RegistrationOptions> RegistrationOpts(string method = "otp") =>
         Microsoft.Extensions.Options.Options.Create(
@@ -29,8 +25,8 @@ public class ChallengeDeliveryTests
 
     private static ChallengeDelivery Build(
         FakeChallenges challenges, IEmailSender mail, string method = "otp") =>
-        new(challenges, TestMailer.Create(mail), new FakeUnitOfWork(), Options, ResendOpts, RegistrationOpts(method),
-            TimeProvider.System, new CapturingAudit());
+        new(challenges, TestMailer.Create(mail), new FakeUnitOfWork(), Options, RegistrationOpts(method),
+            new FixedTime(), new CapturingAudit());
 
     [Fact]
     public async Task DeliverAsync_Sent_CarriesTheTicketOfTheStoredRow()
@@ -47,15 +43,33 @@ public class ChallengeDeliveryTests
     }
 
     [Fact]
-    public async Task DeliverAsync_PassesTheCooldownToTheIssuer()
+    public async Task DeliverAsync_WithinTheCooldown_WaitsOnlyForWhatIsLeft()
     {
-        var challenges = new FakeChallenges();
+        var challenges = new FakeChallenges
+        {
+            IssueResult = CodeIssue.Throttled, LatestSentAt = FixedTime.Now.AddSeconds(-20),
+        };
 
-        await Build(challenges, new FakeEmailSender())
+        ChallengeDeliveryResult result = await Build(challenges, new FakeEmailSender())
             .DeliverAsync(UserId, "user@example.com", TimeSpan.FromSeconds(60), default);
 
-        Assert.Equal(TimeSpan.FromSeconds(60), challenges.LastCooldown);
+        Assert.Equal(TimeSpan.FromSeconds(40),
+            Assert.IsType<ChallengeDeliveryResult.Throttled>(result).RetryAfter);
         Assert.Equal(UserId, challenges.LastUserId);
+    }
+
+    [Fact]
+    public async Task DeliverAsync_UserNoLongerPending_StoresAndSendsNothing()
+    {
+        var challenges = new FakeChallenges { IssueResult = CodeIssue.NotPending };
+        var mail = new FakeEmailSender();
+
+        ChallengeDeliveryResult result = await Build(challenges, mail)
+            .DeliverAsync(UserId, "user@example.com", TimeSpan.Zero, default);
+
+        Assert.IsType<ChallengeDeliveryResult.NotPending>(result);
+        Assert.Null(challenges.Added);
+        Assert.Empty(mail.Sent);
     }
 
     [Fact]

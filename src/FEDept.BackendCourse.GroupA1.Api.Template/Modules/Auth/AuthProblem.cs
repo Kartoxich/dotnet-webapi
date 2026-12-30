@@ -12,6 +12,9 @@ public static class AuthProblem
         [AuthErrorTypes.CsrfRejected] = "csrf_rejected",
     };
 
+    public static Dictionary<string, string> RetryAfter(TimeSpan wait) =>
+        new() { ["Retry-After"] = ((int)Math.Ceiling(wait.TotalSeconds)).ToString() };
+
     public static IResult Response(
         string type,
         string title,

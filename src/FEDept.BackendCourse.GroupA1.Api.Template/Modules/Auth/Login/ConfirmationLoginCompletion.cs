@@ -1,6 +1,7 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using Microsoft.Extensions.Options;
 
@@ -9,16 +10,12 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 public sealed class ConfirmationLoginCompletion(
     ILoginChallenges challenges,
     IUnitOfWork unitOfWork,
-    IConfirmationMailer mailer,
+    ConfirmationMailer mailer,
     IOptions<LoginOptions> loginOptions,
-    IOptions<CodeOptions> codeOptions,
-    IOptions<ResendOptions> resendOptions,
     TimeProvider time,
     IAuthAudit audit) : ILoginCompletion
 {
     private readonly LoginOptions _login = loginOptions.Value;
-    private readonly TimeSpan _ttl = TimeSpan.FromMinutes(codeOptions.Value.TtlMinutes);
-    private readonly TimeSpan _cooldown = TimeSpan.FromSeconds(resendOptions.Value.CooldownSeconds);
 
     private sealed record Started(LoginResult? Early, Issued? Issued);
 
@@ -49,7 +46,8 @@ public sealed class ConfirmationLoginCompletion(
 
         Issued issued = started.Issued!;
         var ticket = new ConfirmationTicket(
-            issued.Issuance.Method, issued.Issuance.Id, issued.Issuance.ExpiresAt, _ttl, _cooldown);
+            issued.Issuance.Method, issued.Issuance.Id, issued.Issuance.ExpiresAt,
+            ChallengeRules.Lifetime, ChallengeRules.ResendCooldown);
 
         audit.Write(
             LogLevel.Information, AuthAuditEvents.LoginChallengeCreated,
@@ -81,7 +79,6 @@ public sealed class ConfirmationLoginCompletion(
 
         if (locked.Live is { } live)
         {
-
             live.Consume(LoginChallengeConsumedReason.Replaced, now);
 
             await unitOfWork.SaveChangesAsync(ct);
@@ -89,7 +86,7 @@ public sealed class ConfirmationLoginCompletion(
 
         ChallengeMethod method = ChallengeMethodExtensions.FromColumn(_login.EmailConfirmationMethod);
         (ChallengeIssuance issuance, string secret) =
-            ConfirmationChallenge.New(method, _login.KeyBytes, _ttl, time);
+            ConfirmationChallenge.New(method, _login.KeyBytes, ChallengeRules.Lifetime, time);
 
         challenges.Add(LoginChallenge.Start(userId, issuance));
         await unitOfWork.SaveChangesAsync(ct);
@@ -104,7 +101,7 @@ public sealed class ConfirmationLoginCompletion(
             return null;
         }
 
-        TimeSpan left = LoginChallenge.PauseLeft(latest.SentAt, now, _cooldown);
+        TimeSpan left = LoginChallenge.PauseLeft(latest.SentAt, now, ChallengeRules.ResendCooldown);
         return left > TimeSpan.Zero ? Throttled(userId, latest.Id, latest.Method, left) : null;
     }
 

@@ -69,7 +69,7 @@ public static class AuthRateLimiting
                     LogLevel.Warning, AuthAuditEvents.RateLimited, new AuditFields(Reason: policy ?? RegisterPolicyName));
 
                 Dictionary<string, string>? headers = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retry)
-                    ? new() { ["Retry-After"] = ((int)Math.Ceiling(retry.TotalSeconds)).ToString() }
+                    ? AuthProblem.RetryAfter(retry)
                     : null;
 
                 await AuthProblem.Response(type, title, StatusCodes.Status429TooManyRequests, headers)

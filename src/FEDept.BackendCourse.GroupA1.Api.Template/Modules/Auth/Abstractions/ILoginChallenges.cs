@@ -2,8 +2,6 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 
-public sealed record LockedUser(Guid Id, string Email, UserStatus Status);
-
 public sealed record LockedLogin(LockedUser User, LoginChallenge? Live);
 
 public sealed record LockedAttempt(LockedUser User, LoginChallenge Attempt);

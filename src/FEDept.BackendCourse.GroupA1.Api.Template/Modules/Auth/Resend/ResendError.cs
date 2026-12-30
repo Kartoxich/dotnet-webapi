@@ -8,8 +8,5 @@ public static class ResendError
         AuthErrorTypes.ResendRateLimit,
         "Resend requested too often",
         StatusCodes.Status429TooManyRequests,
-        new Dictionary<string, string>
-        {
-            ["Retry-After"] = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(),
-        });
+        AuthProblem.RetryAfter(retryAfter));
 }

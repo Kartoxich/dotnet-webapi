@@ -209,16 +209,12 @@ public class SpecRegressionTests(WebApplicationFactory<Program> factory)
     public async Task ConfirmingWithACodeReplacedMeanwhile_Fails()
     {
         var host = NewHost();
-        var (email, attemptId, _) = await RegisterAsync(host);
-        using var scope = host.App.Services.CreateScope();
-        var attempts = scope.ServiceProvider.GetRequiredService<IChallengeAttempts>();
-        var stale = await attempts.FindForCodeAsync(attemptId, 5, default);
+        var (_, attemptId, code) = await RegisterAsync(host);
         await SqlAsync(host, $"UPDATE registration_challenges SET secret_hash = '\\x00' WHERE id = {attemptId}");
 
-        var result = await scope.ServiceProvider.GetRequiredService<IAttemptConfirmation>()
-            .ConfirmAsync(stale!, ChallengeMethod.Otp, default);
+        var response = await PostAsync(host, "/auth/register/confirm", new { attemptId, code });
 
-        Assert.IsType<ConfirmResult.InvalidCode>(result);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     // 8

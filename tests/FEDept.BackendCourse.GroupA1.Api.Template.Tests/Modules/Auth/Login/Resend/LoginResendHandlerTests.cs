@@ -257,8 +257,6 @@ public class LoginResendHandlerTests(WebApplicationFactory<Program> factory)
             uow ?? scope.ServiceProvider.GetRequiredService<IUnitOfWork>(),
             TestMailer.Create(sender ?? _sender),
             LoginTestData.LoginOptionsFor(),
-            LoginTestData.CodeOptionsFor(),
-            LoginTestData.ResendOptionsFor(),
             _time,
             audit ?? new CapturingAudit());
 

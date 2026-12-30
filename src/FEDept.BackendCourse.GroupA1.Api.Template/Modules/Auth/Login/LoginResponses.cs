@@ -23,19 +23,13 @@ public static class LoginResponses
             AuthErrorTypes.LoginFailureLimit,
             "Too many failed sign-in attempts",
             StatusCodes.Status429TooManyRequests,
-            new Dictionary<string, string>
-            {
-                ["Retry-After"] = ((int)Math.Ceiling(limited.RetryAfter.TotalSeconds)).ToString(),
-            }),
+            AuthProblem.RetryAfter(limited.RetryAfter)),
 
         LoginResult.Throttled throttled => AuthProblem.Response(
             AuthErrorTypes.LoginRateLimit,
             "Sign-in confirmation requested too often",
             StatusCodes.Status429TooManyRequests,
-            new Dictionary<string, string>
-            {
-                ["Retry-After"] = ((int)Math.Ceiling(throttled.RetryAfter.TotalSeconds)).ToString(),
-            }),
+            AuthProblem.RetryAfter(throttled.RetryAfter)),
 
         LoginResult.MailFailed failed => ConfirmationTicketResponses.MailFailed(failed.Ticket),
 

@@ -15,12 +15,8 @@ public class ResendHandlerTests
     private static readonly IOptions<CodeOptions> Options = Microsoft.Extensions.Options.Options.Create(
         new CodeOptions
         {
-            MaxAttempts = 5, PerMinute = 10,
-            TtlMinutes = 10, Key = "test-key-0123456789abcdef",
+            PerMinute = 10, Key = "test-key-0123456789abcdef",
         });
-
-    private static readonly IOptions<ResendOptions> ResendOpts = Microsoft.Extensions.Options.Options.Create(
-        new ResendOptions { CooldownSeconds = 60, PerMinute = 5 });
 
     private static IOptions<RegistrationOptions> RegistrationOpts(string method) =>
         Microsoft.Extensions.Options.Options.Create(
@@ -28,14 +24,14 @@ public class ResendHandlerTests
 
     private static ChallengeDelivery Delivery(
         FakeChallenges c, IEmailSender mail, FakeUnitOfWork w, string method = "otp") =>
-        new(c, TestMailer.Create(mail), w, Options, ResendOpts, RegistrationOpts(method), TimeProvider.System,
+        new(c, TestMailer.Create(mail), w, Options, RegistrationOpts(method), new FixedTime(),
             new CapturingAudit());
 
     private static ResendHandler Build(
         FakeUsers u, FakeChallenges c, IEmailSender? mail = null, FakeUnitOfWork? w = null,
         string method = "otp") =>
         new(u, Delivery(c, mail ?? new FakeEmailSender(), w ?? new FakeUnitOfWork(), method),
-            ResendOpts, new CapturingAudit());
+            new CapturingAudit());
 
     [Fact]
     public async Task ResendAsync_Issued_MailsExactlyOnceWithSixDigits()

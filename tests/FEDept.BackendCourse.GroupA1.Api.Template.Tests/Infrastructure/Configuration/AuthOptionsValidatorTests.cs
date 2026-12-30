@@ -16,7 +16,7 @@ public class AuthOptionsValidatorTests
 
     private static IOptions<CodeOptions> Code() => Options.Create(new CodeOptions
     {
-        MaxAttempts = 5, PerMinute = 10, TtlMinutes = 10, Key = CodeKey,
+        PerMinute = 10, Key = CodeKey,
     });
 
     private static JwtOptions Jwt(

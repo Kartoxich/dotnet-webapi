@@ -258,10 +258,7 @@ secrets or environment variables (`Jwt__AccessSecret`).
 | `Jwt:Issuer` / `Audience` | Required token claims |
 | `Refresh:PerMinute` | Refresh requests per IP per minute |
 | `Code:Key` | Secret. HMAC key for registration codes and links |
-| `Code:MaxAttempts` | Wrong codes before the attempt is consumed. Must be below `Code:PerMinute` |
-| `Code:TtlMinutes` | Lifetime of a code or link |
-| `Code:PerMinute` | Confirm requests per IP per minute |
-| `Resend:CooldownSeconds` | Minimum gap between two sends |
+| `Code:PerMinute` | Confirm requests per IP per minute. Must be above 5 |
 | `Resend:PerMinute` | Resend requests per IP per minute |
 | `Audit:UnknownUserKey` | Secret. HMAC key that pseudonymizes unknown emails in the audit log |
 | `Security:WorkFactor` | BCrypt cost, 12 to 31. Defaults to 12 |
@@ -271,6 +268,9 @@ secrets or environment variables (`Jwt__AccessSecret`).
 | `Smtp:TimeoutSeconds` | How long sending may take before it counts as failed; default 10 |
 | `Cors:TrustedOrigin` | Frontend origin (`scheme://host[:port]`); empty for same origin |
 | `Cors:CrossSite` | `true` sends cookies with `SameSite=None`. Needs `TrustedOrigin` |
+
+Code and link lifetime (10 minutes), wrong tries (5) and the resend pause (60 seconds)
+are fixed by the specification and not configurable.
 
 Options are validated at startup, so bad configuration stops the application and the
 error names the key. The five secrets must each be at least 32 bytes and all different.

@@ -2,55 +2,50 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
+/// Checks a secret and activates the user in one transaction.
 public sealed class AttemptConfirmation(
-    IUserActivationRepository users,
-    IChallengeAttempts challenges,
+    IUserRegistrationRepository users,
     IUnitOfWork unitOfWork,
-    IAuthAudit audit) : IAttemptConfirmation
+    TimeProvider time,
+    IAuthAudit audit)
 {
-    private sealed class AttemptLostException : Exception;
-
-    public async Task<ConfirmResult> ConfirmAsync(AttemptInfo attempt, ChallengeMethod method, CancellationToken ct)
+    public async Task<ConfirmResult> ConfirmAsync(
+        ChallengeMethod method, Func<CancellationToken, Task<ConfirmCheck>> check, CancellationToken ct)
     {
-        try
-        {
-            ConfirmResult result = await unitOfWork.InTransactionAsync(
-                token => ActivateAndConsumeAsync(attempt, method.ToColumn(), token), ct);
-
-            if (result is ConfirmResult.Succeeded succeeded)
+        (ConfirmResult result, Guid attemptId) = await unitOfWork.InTransactionAsync(async token =>
+            await check(token) switch
             {
-                audit.Write(LogLevel.Information, AuthAuditEvents.ConfirmSucceeded,
-                    new AuditFields(UserId: succeeded.Id, Method: method.ToColumn(), AttemptId: attempt.Id));
-            }
+                ConfirmCheck.Matched matched => (
+                    await ActivateAndConsumeAsync(matched.Locked, method, token), matched.Locked.Attempt.Id),
+                ConfirmCheck.Rejected rejected => (rejected.Result, Guid.Empty),
+                _ => throw new InvalidOperationException("Unknown confirm check."),
+            }, ct);
 
-            return result;
-        }
-        catch (AttemptLostException)
+        if (result is ConfirmResult.Succeeded succeeded)
         {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(
-                UserId: attempt.UserId, Method: method.ToColumn(), AttemptId: attempt.Id, Reason: "consume_lost"));
-            return new ConfirmResult.InvalidCode();
+            audit.Write(LogLevel.Information, AuthAuditEvents.ConfirmSucceeded,
+                new AuditFields(UserId: succeeded.Id, Method: method.ToColumn(), AttemptId: attemptId));
         }
+
+        return result;
     }
 
-    private async Task<ConfirmResult> ActivateAndConsumeAsync(AttemptInfo attempt, string method, CancellationToken ct)
+    private async Task<ConfirmResult> ActivateAndConsumeAsync(
+        LockedRegistrationAttempt locked, ChallengeMethod method, CancellationToken ct)
     {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset now = time.GetUtcNow();
 
-        ConfirmedUser? activated = await users.TryMarkActiveAsync(attempt.UserId, now, ct);
+        ConfirmedUser? activated = await users.TryMarkActiveAsync(locked.User.Id, now, ct);
         if (activated is null)
         {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected,
-                new AuditFields(UserId: attempt.UserId, Method: method, AttemptId: attempt.Id, Reason: "activation_lost"));
+            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(
+                UserId: locked.User.Id, Method: method.ToColumn(), AttemptId: locked.Attempt.Id, Reason: "activation_lost"));
             return new ConfirmResult.InvalidCode();
         }
 
-        if (!await challenges.TryMarkConsumedAsync(attempt.Id, attempt.SecretHash, ct))
-        {
-            throw new AttemptLostException();
-        }
-
+        locked.Attempt.Consume(now);
         await unitOfWork.SaveChangesAsync(ct);
+
         return new ConfirmResult.Succeeded(activated.Id, activated.Email);
     }
 }

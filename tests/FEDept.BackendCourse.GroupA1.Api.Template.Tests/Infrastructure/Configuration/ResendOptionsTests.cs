@@ -7,11 +7,9 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Tests.Infrastructure.Configu
 public class ResendOptionsTests
 {
     [Fact]
-    public void Valid_Binds() => Assert.Equal(60, Bind<ResendOptions>().CooldownSeconds);
+    public void Valid_Binds() => Assert.Equal(1, Bind<ResendOptions>().PerMinute);
 
     [Theory]
-    [InlineData("Resend:CooldownSeconds", null)]
-    [InlineData("Resend:CooldownSeconds", "0")]
     [InlineData("Resend:PerMinute", null)]
     [InlineData("Resend:PerMinute", "0")]
     [InlineData("Resend:PerMinute", "-3")]

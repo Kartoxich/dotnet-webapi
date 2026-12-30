@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
@@ -199,9 +200,13 @@ public class Module1ContractTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Audit_ResendSuccess_NamesUserAndAttempt()
     {
-        var host = NewHost(("Resend:CooldownSeconds", "1"));
+        var host = NewHost();
         var (email, attemptId, _) = await RegisterAsync(host);
-        await Task.Delay(1100);
+        using (var scope = host.App.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync(
+                $"UPDATE registration_challenges SET last_sent_at = last_sent_at - interval '2 minutes' WHERE id = {attemptId}");
+        }
 
         await PostAsync(host, "/auth/register/resend", new { email });
 

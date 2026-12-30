@@ -1,22 +1,17 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 using System.Diagnostics;
-using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
-using Microsoft.Extensions.Options;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Resend;
 
 public sealed class ResendHandler(
-    IUserLookupRepository users,
+    IUserRegistrationRepository users,
     IChallengeDelivery delivery,
-    IOptions<ResendOptions> resendOptions,
     IAuthAudit audit)
 {
-    private readonly ResendOptions _resendOptions = resendOptions.Value;
-
     public async Task<ResendResult> ResendAsync(string? email, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(email))
@@ -42,9 +37,7 @@ public sealed class ResendHandler(
             return NoPendingAccount();
         }
 
-        TimeSpan cooldown = TimeSpan.FromSeconds(_resendOptions.CooldownSeconds);
-
-        return await delivery.DeliverAsync(userId.Value, normalized, cooldown, ct) switch
+        return await delivery.DeliverAsync(userId.Value, normalized, ChallengeRules.ResendCooldown, ct) switch
         {
             ChallengeDeliveryResult.Sent sent => Accepted(userId.Value, sent.Ticket),
             ChallengeDeliveryResult.NotPending => NoPendingAccount(),

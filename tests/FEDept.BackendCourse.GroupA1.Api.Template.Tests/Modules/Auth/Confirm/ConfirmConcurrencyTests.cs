@@ -81,17 +81,9 @@ public class ConfirmConcurrencyTests(WebApplicationFactory<Program> factory)
 
             (ChallengeIssuance issuance, string secret) = ConfirmationChallenge.New(
                 ChallengeMethod.Otp, codeOptions.KeyBytes,
-                TimeSpan.FromMinutes(codeOptions.TtlMinutes), TimeProvider.System);
+                ChallengeRules.Lifetime, TimeProvider.System);
 
-            db.RegistrationChallenges.Add(new RegistrationChallenge
-            {
-                Id = issuance.Id,
-                UserId = user.Id,
-                SecretHash = issuance.SecretHash,
-                Method = issuance.Method,
-                ExpiresAt = issuance.ExpiresAt,
-                LastSentAt = issuance.IssuedAt,
-            });
+            db.RegistrationChallenges.Add(RegistrationChallenge.Start(user.Id, issuance));
 
             await db.SaveChangesAsync();
 

@@ -8,13 +8,6 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 
 public sealed class LoginChallengeRepository(AppDbContext db) : ILoginChallenges
 {
-    private sealed class UserRow
-    {
-        public Guid Id { get; init; }
-        public string Email { get; init; } = "";
-        public string Status { get; init; } = "";
-    }
-
     // The newest attempt delays the next email while it is unfinished or after it ran out of tries.
     // Otherwise five wrong codes would be a way to skip the pause.
     public async Task<LiveLoginAttempt?> FindPausingAsync(Guid userId, CancellationToken ct)
@@ -33,7 +26,7 @@ public sealed class LoginChallengeRepository(AppDbContext db) : ILoginChallenges
 
     public async Task<LockedLogin?> LockForLoginAsync(Guid userId, CancellationToken ct)
     {
-        LockedUser? user = await LockUserAsync(userId, ct);
+        LockedUser? user = await db.LockUserAsync(userId, ct);
         if (user is null)
         {
             return null;
@@ -66,7 +59,7 @@ public sealed class LoginChallengeRepository(AppDbContext db) : ILoginChallenges
             return null;
         }
 
-        LockedUser? user = await LockUserAsync(userId.Value, ct);
+        LockedUser? user = await db.LockUserAsync(userId.Value, ct);
         if (user is null)
         {
             return null;
@@ -87,20 +80,4 @@ public sealed class LoginChallengeRepository(AppDbContext db) : ILoginChallenges
     }
 
     public void Add(LoginChallenge challenge) => db.LoginChallenges.Add(challenge);
-
-    private async Task<LockedUser?> LockUserAsync(Guid userId, CancellationToken ct)
-    {
-        UserRow? row = await db.Database
-            .SqlQuery<UserRow>($"""
-                SELECT id AS "Id", email AS "Email", status AS "Status"
-                FROM users
-                WHERE id = {userId}
-                FOR UPDATE
-                """)
-            .SingleOrDefaultAsync(ct);
-
-        return row is null
-            ? null
-            : new LockedUser(row.Id, row.Email, UserStatusExtensions.FromColumn(row.Status));
-    }
 }

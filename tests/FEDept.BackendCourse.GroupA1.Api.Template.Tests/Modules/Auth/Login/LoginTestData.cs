@@ -31,16 +31,6 @@ internal sealed class LoginTestData(IServiceProvider services, TimeProvider time
         PerMinute = 10,
     });
 
-    public static IOptions<CodeOptions> CodeOptionsFor() => Options.Create(new CodeOptions
-    {
-        MaxAttempts = MaxAttempts, PerMinute = 10, TtlMinutes = (int)Ttl.TotalMinutes, Key = Key + "x",
-    });
-
-    public static IOptions<ResendOptions> ResendOptionsFor() => Options.Create(new ResendOptions
-    {
-        CooldownSeconds = (int)Cooldown.TotalSeconds, PerMinute = 10,
-    });
-
     public async Task<User> SeedUserAsync(bool pending = false)
     {
         await using var scope = services.CreateAsyncScope();

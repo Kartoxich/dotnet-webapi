@@ -1,6 +1,7 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using Microsoft.Extensions.Options;
 
@@ -9,16 +10,12 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Resend;
 public sealed class LoginResendHandler(
     ILoginChallenges challenges,
     IUnitOfWork unitOfWork,
-    IConfirmationMailer mailer,
+    ConfirmationMailer mailer,
     IOptions<LoginOptions> loginOptions,
-    IOptions<CodeOptions> codeOptions,
-    IOptions<ResendOptions> resendOptions,
     TimeProvider time,
     IAuthAudit audit)
 {
     private readonly byte[] _key = loginOptions.Value.KeyBytes;
-    private readonly TimeSpan _ttl = TimeSpan.FromMinutes(codeOptions.Value.TtlMinutes);
-    private readonly TimeSpan _cooldown = TimeSpan.FromSeconds(resendOptions.Value.CooldownSeconds);
 
     private sealed record Prepared(LoginResendResult? Early, Fresh? Fresh);
 
@@ -38,8 +35,19 @@ public sealed class LoginResendHandler(
         Guid? knownUser = null;
         try
         {
-            prepared = await unitOfWork.InTransactionAsync(
-                token => PrepareAsync(request.AttemptId!.Value, id => knownUser = id, token), ct);
+            prepared = await unitOfWork.InTransactionAsync(async token =>
+            {
+                Guid attemptId = request.AttemptId!.Value;
+                LockedAttempt? locked = await challenges.LockAttemptAsync(attemptId, token);
+                if (locked is null)
+                {
+                    return Early(Rejected("unknown_attempt", attemptId));
+                }
+
+                knownUser = locked.User.Id;
+
+                return await PrepareAsync(locked, token);
+            }, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -68,17 +76,10 @@ public sealed class LoginResendHandler(
         return new LoginResendResult.Accepted(fresh.Ticket);
     }
 
-    private async Task<Prepared> PrepareAsync(Guid attemptId, Action<Guid> found, CancellationToken ct)
+    private async Task<Prepared> PrepareAsync(LockedAttempt locked, CancellationToken ct)
     {
-        LockedAttempt? locked = await challenges.LockAttemptAsync(attemptId, ct);
-        if (locked is null)
-        {
-            return Early(Rejected("unknown_attempt", attemptId));
-        }
-
         (LockedUser user, LoginChallenge attempt) = locked;
         DateTimeOffset now = time.GetUtcNow();
-        found(user.Id);
 
         if (!attempt.IsLive)
         {
@@ -94,7 +95,7 @@ public sealed class LoginResendHandler(
             return Early(Rejected("user_inactive", attempt.Id, user.Id, attempt.Method));
         }
 
-        TimeSpan left = attempt.PauseLeft(now, _cooldown);
+        TimeSpan left = attempt.PauseLeft(now, ChallengeRules.ResendCooldown);
         if (left > TimeSpan.Zero)
         {
             audit.Write(
@@ -103,11 +104,12 @@ public sealed class LoginResendHandler(
             return Early(new LoginResendResult.Throttled(left));
         }
 
-        (ChallengeIssuance issuance, string secret) = ConfirmationChallenge.New(attempt.Method, _key, _ttl, time);
+        (ChallengeIssuance issuance, string secret) = ConfirmationChallenge.New(attempt.Method, _key, ChallengeRules.Lifetime, time);
         attempt.Replace(issuance.SecretHash, issuance.IssuedAt);
         await unitOfWork.SaveChangesAsync(ct);
 
-        var ticket = new ConfirmationTicket(attempt.Method, attempt.Id, issuance.ExpiresAt, _ttl, _cooldown);
+        var ticket = new ConfirmationTicket(attempt.Method, attempt.Id, issuance.ExpiresAt,
+            ChallengeRules.Lifetime, ChallengeRules.ResendCooldown);
         return new Prepared(null, new Fresh(user.Id, user.Email, secret, ticket));
     }
 

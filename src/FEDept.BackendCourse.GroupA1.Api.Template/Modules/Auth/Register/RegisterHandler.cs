@@ -10,7 +10,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
 public sealed class RegisterHandler(
     IUserRegistrationRepository users,
-    IPendingRegistration pendingRegistration,
+    IChallengeDelivery delivery,
     IPasswordHasher hasher,
     IUnitOfWork unitOfWork,
     IOptions<RegistrationOptions> registrationOptions,
@@ -30,35 +30,46 @@ public sealed class RegisterHandler(
             return new RegisterResult.InvalidRequest(errors);
         }
 
-        await RejectKnownEmailAsync(normalized, ct);
+        if (await users.FindIdByEmailAsync(normalized, ct) is { } ownerId)
+        {
+            return EmailTaken(ownerId);
+        }
 
         var user = User.Register(
             normalized, hasher.Hash(password!), _registrationOptions.RequireConfirmation!.Value);
 
-        await users.AddAsync(user, ct);
+        users.Add(user);
 
-        if (user.IsActive)
+        // Two requests can both pass the email check; the unique index then rejects the second one.
+        try
         {
-            await LoggingLostRaceAsync(normalized, ct, async () =>
-            {
-                await unitOfWork.SaveOrThrowEmailTakenAsync(ct);
-                return true;
-            });
-            audit.Write(LogLevel.Information, AuthAuditEvents.RegisterSucceeded, new AuditFields(UserId: user.Id));
-            return new RegisterResult.Created(user.Id, normalized);
+            return user.IsActive ? await CreateAsync(user, ct) : await RequestConfirmationAsync(user, ct);
         }
+        catch (EmailAlreadyTakenException)
+        {
+            return EmailTaken(await users.FindIdByEmailAsync(normalized, ct));
+        }
+    }
 
-        return await LoggingLostRaceAsync(normalized, ct, () => pendingRegistration.IssueAsync(user, ct)) switch
+    private async Task<RegisterResult> CreateAsync(User user, CancellationToken ct)
+    {
+        await unitOfWork.SaveOrThrowEmailTakenAsync(ct);
+        audit.Write(LogLevel.Information, AuthAuditEvents.RegisterSucceeded, new AuditFields(UserId: user.Id));
+        return new RegisterResult.Created(user.Id, user.Email);
+    }
+
+    private async Task<RegisterResult> RequestConfirmationAsync(User user, CancellationToken ct) =>
+        await delivery.DeliverAsync(
+                user.Id, user.Email, TimeSpan.Zero, ct, unitOfWork.SaveOrThrowEmailTakenAsync) switch
         {
             ChallengeDeliveryResult.Sent sent => Pending(user.Id, sent.Ticket),
 
-            ChallengeDeliveryResult.Throttled => throw EmailTaken(user.Id),
+            ChallengeDeliveryResult.Throttled => EmailTaken(user.Id),
 
             ChallengeDeliveryResult.MailFailed => MailFailed(user.Id),
 
             _ => throw new UnreachableException(),
         };
-    }
 
     private RegisterResult Pending(Guid userId, ConfirmationTicket ticket)
     {
@@ -72,32 +83,10 @@ public sealed class RegisterHandler(
         return new RegisterResult.MailFailed();
     }
 
-    // Two requests can both pass the email check; the unique index then rejects the second one.
-    private async Task<T> LoggingLostRaceAsync<T>(string email, CancellationToken ct, Func<Task<T>> save)
-    {
-        try
-        {
-            return await save();
-        }
-        catch (EmailAlreadyTakenException)
-        {
-            EmailTaken(await users.FindIdByEmailAsync(email, ct));
-            throw;
-        }
-    }
-
-    private EmailAlreadyTakenException EmailTaken(Guid? ownerId)
+    private RegisterResult EmailTaken(Guid? ownerId)
     {
         audit.Write(LogLevel.Warning, AuthAuditEvents.RegisterEmailTaken,
             new AuditFields(UserId: ownerId is { } id ? id : (AuditUserId?)null));
-        return new EmailAlreadyTakenException();
-    }
-
-    private async Task RejectKnownEmailAsync(string email, CancellationToken ct)
-    {
-        if (await users.FindIdByEmailAsync(email, ct) is { } ownerId)
-        {
-            throw EmailTaken(ownerId);
-        }
+        return new RegisterResult.EmailTaken();
     }
 }

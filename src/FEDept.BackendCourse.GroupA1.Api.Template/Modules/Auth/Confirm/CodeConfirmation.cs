@@ -1,80 +1,79 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using Microsoft.Extensions.Options;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 public sealed class CodeConfirmation(
-    IChallengeAttempts challenges,
-    IAttemptConfirmation attemptConfirmation,
+    IRegistrationChallenges challenges,
+    AttemptConfirmation attemptConfirmation,
     IUnitOfWork unitOfWork,
     IOptions<CodeOptions> codeOptions,
+    TimeProvider time,
     IAuthAudit audit) : IConfirmationStrategy
 {
+    private static readonly string Method = ChallengeMethod.Otp.ToColumn();
+
     private readonly CodeOptions _codeOptions = codeOptions.Value;
 
     public async Task<ConfirmResult> ConfirmAsync(ConfirmRequest request, CancellationToken ct)
     {
         if (request.AttemptId is not { } attemptId)
         {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), Reason: "missing_attempt_id"));
-            return new ConfirmResult.InvalidCode();
-        }
-
-        Checked outcome = await unitOfWork.InTransactionAsync(
-            token => CheckAsync(attemptId, request.Code, token), ct);
-
-        return outcome.Rejection
-               ?? await attemptConfirmation.ConfirmAsync(outcome.Matched!, ChallengeMethod.Otp, ct);
-    }
-
-    private sealed record Checked(ConfirmResult? Rejection, AttemptInfo? Matched = null);
-
-    private async Task<Checked> CheckAsync(Guid attemptId, string? submitted, CancellationToken ct)
-    {
-        AttemptInfo? attempt = await challenges.FindForCodeAsync(attemptId, _codeOptions.MaxAttempts, ct);
-        if (attempt is null)
-        {
             audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected,
-                new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), AttemptId: attemptId, Reason: "no_live_attempt"));
-            return new Checked(new ConfirmResult.InvalidCode());
+                new AuditFields(Method: Method, Reason: "missing_attempt_id"));
+            return new ConfirmResult.InvalidCode();
         }
 
-        if (attempt.Attempts >= _codeOptions.MaxAttempts)
-        {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmAttemptsExhausted,
-                new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), UserId: attempt.UserId, AttemptId: attempt.Id));
-            return new Checked(new ConfirmResult.AttemptsExhausted());
-        }
-
-        if (submitted is not { } code
-            || !CodeProtector.Matches(code, _codeOptions.KeyBytes, attempt.SecretHash))
-        {
-            return new Checked(await ChargeWrongAttemptAsync(attempt, ct));
-        }
-
-        return new Checked(null, attempt);
+        return await attemptConfirmation.ConfirmAsync(
+            ChallengeMethod.Otp, token => CheckAsync(attemptId, request.Code, token), ct);
     }
 
-    private async Task<ConfirmResult> ChargeWrongAttemptAsync(AttemptInfo attempt, CancellationToken ct)
+    private async Task<ConfirmCheck> CheckAsync(Guid attemptId, string? submitted, CancellationToken ct)
     {
-        if (!await challenges.RegisterWrongAttemptAsync(attempt.Id, attempt.SecretHash, _codeOptions.MaxAttempts, ct))
+        LockedRegistrationAttempt? locked = await challenges.LockAttemptAsync(attemptId, ct);
+        if (locked is not { Attempt.Method: ChallengeMethod.Otp })
         {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmCodeMismatch,
-                new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "charge_lost"));
-            return new ConfirmResult.InvalidCode();
+            return NoLiveAttempt(attemptId);
         }
 
-        if (attempt.Attempts + 1 >= _codeOptions.MaxAttempts)
+        RegistrationChallenge attempt = locked.Attempt;
+
+        if (attempt.Attempts >= ChallengeRules.MaxAttempts)
         {
             audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmAttemptsExhausted,
-                new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), UserId: attempt.UserId, AttemptId: attempt.Id, Reason: "limit_reached"));
-            // The last wrong code is still a wrong code; only the next request is "exhausted".
-            return new ConfirmResult.InvalidCode();
+                new AuditFields(Method: Method, UserId: attempt.UserId, AttemptId: attempt.Id));
+            return new ConfirmCheck.Rejected(new ConfirmResult.AttemptsExhausted());
         }
 
-        audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmCodeMismatch,
-            new AuditFields(Method: ChallengeMethod.Otp.ToColumn(), UserId: attempt.UserId, AttemptId: attempt.Id));
-        return new ConfirmResult.InvalidCode();
+        DateTimeOffset now = time.GetUtcNow();
+        if (!attempt.IsLive || attempt.IsExpired(now))
+        {
+            return NoLiveAttempt(attemptId);
+        }
+
+        if (submitted is { } code && CodeProtector.Matches(code, _codeOptions.KeyBytes, attempt.SecretHash))
+        {
+            return new ConfirmCheck.Matched(locked);
+        }
+
+        bool usedUp = attempt.RegisterWrongEntry(ChallengeRules.MaxAttempts, now);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        audit.Write(LogLevel.Warning,
+            usedUp ? AuthAuditEvents.ConfirmAttemptsExhausted : AuthAuditEvents.ConfirmCodeMismatch,
+            new AuditFields(Method: Method, UserId: attempt.UserId, AttemptId: attempt.Id,
+                Reason: usedUp ? "limit_reached" : null));
+
+        // The last wrong code is still a wrong code; only the next request is "exhausted".
+        return new ConfirmCheck.Rejected(new ConfirmResult.InvalidCode());
+    }
+
+    private ConfirmCheck NoLiveAttempt(Guid attemptId)
+    {
+        audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected,
+            new AuditFields(Method: Method, AttemptId: attemptId, Reason: "no_live_attempt"));
+        return new ConfirmCheck.Rejected(new ConfirmResult.InvalidCode());
     }
 }

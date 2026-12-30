@@ -8,17 +8,10 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Repositories;
 
 public sealed class UserRepository(AppDbContext db)
     : IUserRegistrationRepository,
-        IUserActivationRepository,
-        IUserLookupRepository,
         IUserCredentialsRepository,
         IUserStatusRepository
 {
-    public Task<Guid> AddAsync(User user, CancellationToken ct)
-    {
-        db.Users.Add(user);
-
-        return Task.FromResult(user.Id);
-    }
+    public void Add(User user) => db.Users.Add(user);
 
     public async Task<Guid?> FindIdByEmailAsync(string email, CancellationToken ct)
     {

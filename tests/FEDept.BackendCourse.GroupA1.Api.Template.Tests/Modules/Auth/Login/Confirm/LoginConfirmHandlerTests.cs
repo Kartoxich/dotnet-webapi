@@ -367,7 +367,6 @@ public class LoginConfirmHandlerTests(WebApplicationFactory<Program> factory)
             uow ?? scope.ServiceProvider.GetRequiredService<IUnitOfWork>(),
             tokens ?? scope.ServiceProvider.GetRequiredService<ITokenPairIssuer>(),
             LoginTestData.LoginOptionsFor(),
-            LoginTestData.CodeOptionsFor(),
             _time,
             audit ?? new CapturingAudit());
 

@@ -4,7 +4,6 @@ using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Challenges;
 
 public sealed class ConfirmationMailer(IEmailSender emailSender, IAuthAudit audit)
-    : IConfirmationMailer
 {
     public async Task<bool> TrySendAsync(Guid userId, ConfirmationMessage message, CancellationToken ct)
     {

@@ -6,9 +6,10 @@ using Microsoft.Extensions.Options;
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
 
 public sealed class TokenConfirmation(
-    IChallengeAttempts challenges,
-    IAttemptConfirmation attemptConfirmation,
+    IRegistrationChallenges challenges,
+    AttemptConfirmation attemptConfirmation,
     IOptions<CodeOptions> codeOptions,
+    TimeProvider time,
     IAuthAudit audit) : IConfirmationStrategy
 {
     private readonly CodeOptions _codeOptions = codeOptions.Value;
@@ -18,19 +19,25 @@ public sealed class TokenConfirmation(
         if (request.Token is not { } token || ConfirmationToken.Decode(token) is not { } raw
             || raw.Length != ConfirmationToken.ByteCount)
         {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Method: ChallengeMethod.MagicLink.ToColumn(), Reason: "malformed_token"));
-            return new ConfirmResult.InvalidCode();
+            return Reject("malformed_token");
         }
 
-        AttemptInfo? attempt = await challenges.FindLiveBySecretHashAsync(
-            CodeProtector.ProtectBytes(raw, _codeOptions.KeyBytes), ct);
+        byte[] hash = CodeProtector.ProtectBytes(raw, _codeOptions.KeyBytes);
 
-        if (attempt is null)
+        return await attemptConfirmation.ConfirmAsync(ChallengeMethod.MagicLink, async cancel =>
         {
-            audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected, new AuditFields(Method: ChallengeMethod.MagicLink.ToColumn(), Reason: "no_live_attempt"));
-            return new ConfirmResult.InvalidCode();
-        }
+            LockedRegistrationAttempt? locked = await challenges.LockMagicLinkAsync(hash, cancel);
 
-        return await attemptConfirmation.ConfirmAsync(attempt, ChallengeMethod.MagicLink, ct);
+            return locked is { Attempt.IsLive: true } && !locked.Attempt.IsExpired(time.GetUtcNow())
+                ? new ConfirmCheck.Matched(locked)
+                : new ConfirmCheck.Rejected(Reject("no_live_attempt"));
+        }, ct);
+    }
+
+    private ConfirmResult Reject(string reason)
+    {
+        audit.Write(LogLevel.Warning, AuthAuditEvents.ConfirmRejected,
+            new AuditFields(Method: ChallengeMethod.MagicLink.ToColumn(), Reason: reason));
+        return new ConfirmResult.InvalidCode();
     }
 }

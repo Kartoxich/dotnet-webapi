@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Register;
 
@@ -15,6 +16,9 @@ public static class RegisterResponses
 
         RegisterResult.Pending { Ticket: var ticket }
             => Results.Accepted(value: ConfirmationTicketResponses.From(ticket)),
+
+        RegisterResult.EmailTaken => AuthProblem.Response(
+            AuthErrorTypes.EmailTaken, "Email is already registered", StatusCodes.Status409Conflict),
 
         RegisterResult.MailFailed => MailFailure.Response(),
 

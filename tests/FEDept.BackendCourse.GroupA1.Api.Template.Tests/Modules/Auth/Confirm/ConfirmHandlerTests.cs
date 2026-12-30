@@ -19,18 +19,38 @@ public class ConfirmHandlerTests
     private static readonly byte[] CorrectHash =
         CodeProtector.Protect(CorrectCode, Encoding.UTF8.GetBytes(CodeKey));
 
-    private static AttemptInfo Live(int attempts) => new(AttemptId, UserId, CorrectHash, attempts);
+    private static RegistrationChallenge Live(
+        int attempts, ChallengeMethod method = ChallengeMethod.Otp, byte[]? hash = null, TimeSpan? age = null)
+    {
+        DateTimeOffset issuedAt = DateTimeOffset.UtcNow - (age ?? TimeSpan.Zero);
+        var challenge = RegistrationChallenge.Start(UserId, new ChallengeIssuance(
+            AttemptId, method, hash ?? CorrectHash, issuedAt + ChallengeRules.Lifetime, issuedAt));
+
+        for (var i = 0; i < attempts; i++)
+        {
+            challenge.RegisterWrongEntry(int.MaxValue, issuedAt);
+        }
+
+        return challenge;
+    }
+
+    private static RegistrationChallenge Consumed()
+    {
+        RegistrationChallenge challenge = Live(1);
+        challenge.Consume(DateTimeOffset.UtcNow);
+        return challenge;
+    }
 
     private static readonly IOptions<CodeOptions> Options = Microsoft.Extensions.Options.Options.Create(
-        new CodeOptions { MaxAttempts = 5, PerMinute = 10, TtlMinutes = 10, Key = CodeKey });
+        new CodeOptions { PerMinute = 10, Key = CodeKey });
 
     private static ConfirmHandler Build(FakeUsers u, FakeChallenges c, FakeUnitOfWork w)
     {
-        var attemptConfirmation = new AttemptConfirmation(u, c, w, new CapturingAudit());
+        var attemptConfirmation = new AttemptConfirmation(u, w, TimeProvider.System, new CapturingAudit());
 
         return new ConfirmHandler(
-            new CodeConfirmation(c, attemptConfirmation, w, Options, new CapturingAudit()),
-            new TokenConfirmation(c, attemptConfirmation, Options, new CapturingAudit()),
+            new CodeConfirmation(c, attemptConfirmation, w, Options, TimeProvider.System, new CapturingAudit()),
+            new TokenConfirmation(c, attemptConfirmation, Options, TimeProvider.System, new CapturingAudit()),
             new CapturingAudit());
     }
 
@@ -49,30 +69,32 @@ public class ConfirmHandlerTests
     }
 
     [Fact]
-    public async Task ConfirmAsync_CorrectCode_ChecksThenActivatesInCommittedTransactions()
+    public async Task ConfirmAsync_CorrectCode_ActivatesAndConsumesInOneTransaction()
     {
-        var c = new FakeChallenges { Attempt = Live(1) };
+        RegistrationChallenge attempt = Live(1);
         var w = new FakeUnitOfWork();
 
-        var r = await Build(new FakeUsers(), c, w).ConfirmAsync(AttemptId, CorrectCode, null, default);
+        var r = await Build(new FakeUsers(), new FakeChallenges { Attempt = attempt }, w)
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.Succeeded>(r);
-        Assert.Equal(2, w.TransactionCount);
-        Assert.Equal(2, w.CommittedCount);
-        Assert.True(c.MarkConsumedCalled);
+        Assert.Equal(1, w.TransactionCount);
+        Assert.Equal(1, w.CommittedCount);
+        Assert.False(attempt.IsLive);
     }
 
     [Fact]
     public async Task ConfirmAsync_LostActivation_ConsumesNothingAndSavesNothing()
     {
         var u = new FakeUsers { ActivationResult = false };
-        var c = new FakeChallenges { Attempt = Live(1) };
+        RegistrationChallenge attempt = Live(1);
+        var c = new FakeChallenges { Attempt = attempt };
         var w = new FakeUnitOfWork();
 
         var r = await Build(u, c, w).ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
-        Assert.False(c.MarkConsumedCalled);
+        Assert.True(attempt.IsLive);
         Assert.Equal(0, w.SaveCount);
     }
 
@@ -93,7 +115,7 @@ public class ConfirmHandlerTests
         var w = new FakeUnitOfWork();
 
         await Build(new FakeUsers(),
-                new FakeChallenges { Attempt = Live(1), ConsumeResult = false }, w)
+                new FakeChallenges { Attempt = Consumed() }, w)
             .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.Equal(0, w.SaveCount);
@@ -148,95 +170,89 @@ public class ConfirmHandlerTests
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
         Assert.Null(u.ActivatedId);
-        Assert.Equal(0, w.SaveCount);
+        Assert.Equal(1, w.SaveCount);
     }
 
     [Fact]
     public async Task ConfirmAsync_AttemptsExactlyAtLimit_IsLockedOut()
     {
-        var c = new FakeChallenges { Attempt = Live(5) };
+        RegistrationChallenge attempt = Live(5);
+        var c = new FakeChallenges { Attempt = attempt };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
             .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.AttemptsExhausted>(r);
-        Assert.False(c.MarkConsumedCalled);
+        Assert.True(attempt.IsLive);
     }
 
     [Fact]
     public async Task ConfirmAsync_WrongCodeAfterLockoutReached_DoesNotChargeAgain()
     {
-        var c = new FakeChallenges { Attempt = Live(6) };
+        RegistrationChallenge attempt = Live(6);
+        var c = new FakeChallenges { Attempt = attempt };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
             .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.AttemptsExhausted>(r);
-        Assert.Equal(0, c.WrongAttemptCalls);
-        Assert.False(c.MarkConsumedCalled);
+        Assert.Equal(6, attempt.Attempts);
+        Assert.True(attempt.IsLive);
     }
 
     [Fact]
     public async Task ConfirmAsync_WrongCode_SpendsExactlyOneAttempt()
     {
-        var c = new FakeChallenges { Attempt = Live(1) };
+        RegistrationChallenge attempt = Live(1);
+        var c = new FakeChallenges { Attempt = attempt };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
             .ConfirmAsync(AttemptId, "222222", null, default);
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
-        Assert.Equal(1, c.WrongAttemptCalls);
-        Assert.Equal(5, c.LastMaxAttempts);
-        Assert.False(c.MarkConsumedCalled);
+        Assert.Equal(2, attempt.Attempts);
+        Assert.True(attempt.IsLive);
     }
 
     [Fact]
     public async Task ConfirmAsync_FifthWrongInput_ChargesItAndAnswersWrongCode()
     {
-        var c = new FakeChallenges { Attempt = Live(4) };
+        RegistrationChallenge attempt = Live(4);
+        var c = new FakeChallenges { Attempt = attempt };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
             .ConfirmAsync(AttemptId, "222222", null, default);
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
-        Assert.Equal(1, c.WrongAttemptCalls);
+        Assert.Equal(5, attempt.Attempts);
+        Assert.False(attempt.IsLive);
     }
 
     [Fact]
-    public async Task ConfirmAsync_ConsumeLost_RollsTheActivationBack()
+    public async Task ConfirmAsync_ExpiredAttempt_IsInvalidCode_AndSpendsNothing()
     {
-        var w = new FakeUnitOfWork();
-        var c = new FakeChallenges { Attempt = Live(1), ConsumeResult = false };
+        RegistrationChallenge attempt = Live(1, age: ChallengeRules.Lifetime);
+        var u = new FakeUsers();
 
-        var r = await Build(new FakeUsers(), c, w).ConfirmAsync(AttemptId, CorrectCode, null, default);
+        var r = await Build(u, new FakeChallenges { Attempt = attempt }, new FakeUnitOfWork())
+            .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
-        // Only the check commits; the activation transaction rolls back.
-        Assert.Equal(2, w.TransactionCount);
-        Assert.Equal(1, w.CommittedCount);
+        Assert.Equal(1, attempt.Attempts);
+        Assert.Null(u.ActivatedId);
     }
 
     [Fact]
     public async Task ConfirmAsync_CorrectCode_SpendsNoAttempt()
     {
-        var c = new FakeChallenges { Attempt = Live(1) };
+        RegistrationChallenge attempt = Live(1);
+        var c = new FakeChallenges { Attempt = attempt };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
             .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.Succeeded>(r);
-        Assert.Equal(0, c.WrongAttemptCalls);
-    }
-
-    [Fact]
-    public async Task ConfirmAsync_ChargeLost_ReturnsInvalidCode()
-    {
-        var c = new FakeChallenges { Attempt = Live(1), ChargeResult = false };
-
-        var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
-            .ConfirmAsync(AttemptId, "222222", null, default);
-
-        Assert.IsType<ConfirmResult.InvalidCode>(r);
+        Assert.Equal(1, attempt.Attempts);
     }
 
     [Fact]
@@ -245,7 +261,7 @@ public class ConfirmHandlerTests
         var w = new FakeUnitOfWork();
 
         var r = await Build(new FakeUsers(),
-            new FakeChallenges { Attempt = Live(1), ConsumeResult = false }, w)
+            new FakeChallenges { Attempt = Consumed() }, w)
             .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
@@ -261,8 +277,6 @@ public class ConfirmHandlerTests
             .ConfirmAsync(Guid.NewGuid(), CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
-        Assert.Equal(0, c.WrongAttemptCalls);
-        Assert.False(c.MarkConsumedCalled);
     }
 
     [Fact]
@@ -274,8 +288,6 @@ public class ConfirmHandlerTests
             .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
-        Assert.Equal(0, c.WrongAttemptCalls);
-        Assert.False(c.MarkConsumedCalled);
     }
 
     [Fact]
@@ -309,7 +321,8 @@ public class ConfirmHandlerTests
         byte[] raw = ConfirmationToken.New();
         byte[] stored = CodeProtector.ProtectBytes(raw, Encoding.UTF8.GetBytes(CodeKey));
         var u = new FakeUsers();
-        var c = new FakeChallenges { Attempt = Live(0), SecretHash = stored };
+        RegistrationChallenge attempt = Live(0, ChallengeMethod.MagicLink, stored);
+        var c = new FakeChallenges { Attempt = attempt };
         var w = new FakeUnitOfWork();
 
         var r = await Build(u, c, w)
@@ -317,26 +330,22 @@ public class ConfirmHandlerTests
 
         Assert.IsType<ConfirmResult.Succeeded>(r);
         Assert.Equal(UserId, u.ActivatedId);
-        Assert.True(c.MarkConsumedCalled);
+        Assert.False(attempt.IsLive);
         Assert.Equal(1, w.SaveCount);
     }
 
     [Fact]
     public async Task ConfirmAsync_UnknownToken_IsInvalidCode_AndSpendsNothing()
     {
-        var c = new FakeChallenges
-        {
-            Attempt = Live(0),
-            SecretHash = CodeProtector.ProtectBytes(
-                ConfirmationToken.New(), Encoding.UTF8.GetBytes(CodeKey)),
-        };
+        RegistrationChallenge attempt = Live(0, ChallengeMethod.MagicLink, CodeProtector.ProtectBytes(
+            ConfirmationToken.New(), Encoding.UTF8.GetBytes(CodeKey)));
+        var c = new FakeChallenges { Attempt = attempt };
 
         var r = await Build(new FakeUsers(), c, new FakeUnitOfWork())
             .ConfirmAsync(null, null, ConfirmationToken.Encode(ConfirmationToken.New()), default);
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
-        Assert.Equal(0, c.WrongAttemptCalls);
-        Assert.False(c.MarkConsumedCalled);
+        Assert.True(attempt.IsLive);
     }
 
     [Fact]
@@ -349,7 +358,6 @@ public class ConfirmHandlerTests
 
         Assert.IsType<ConfirmResult.InvalidCode>(r);
         Assert.Null(c.LastSecretHash);
-        Assert.False(c.MarkConsumedCalled);
     }
 
     [Fact]
@@ -371,7 +379,7 @@ public class ConfirmHandlerTests
             .ConfirmAsync(AttemptId, CorrectCode, null, default);
 
         Assert.IsType<ConfirmResult.Succeeded>(r);
-        Assert.Null(c.SecretHash);
+        Assert.Null(c.LastSecretHash);
     }
 
     [Fact]

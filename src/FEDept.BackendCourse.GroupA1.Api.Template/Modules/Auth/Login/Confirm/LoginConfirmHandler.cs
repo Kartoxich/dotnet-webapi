@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Abstractions;
 using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Confirm;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using Microsoft.Extensions.Options;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Login.Confirm;
@@ -11,7 +12,6 @@ public sealed class LoginConfirmHandler(
     IUnitOfWork unitOfWork,
     ITokenPairIssuer tokens,
     IOptions<LoginOptions> loginOptions,
-    IOptions<CodeOptions> codeOptions,
     TimeProvider time,
     IAuthAudit audit)
 {
@@ -19,8 +19,6 @@ public sealed class LoginConfirmHandler(
     private const string Signing = "signing";
 
     private readonly byte[] _key = loginOptions.Value.KeyBytes;
-    private readonly TimeSpan _ttl = TimeSpan.FromMinutes(codeOptions.Value.TtlMinutes);
-    private readonly int _maxAttempts = codeOptions.Value.MaxAttempts;
 
     public async Task<LoginConfirmResult> ConfirmAsync(LoginConfirmRequest request, CancellationToken ct)
     {
@@ -33,8 +31,19 @@ public sealed class LoginConfirmHandler(
         AuditFields known = new(AttemptId: input.AttemptId);
         try
         {
-            LoginConfirmResult result = await unitOfWork.InTransactionAsync(
-                token => ConfirmInTransactionAsync(input, fields => known = fields, token), ct);
+            LoginConfirmResult result = await unitOfWork.InTransactionAsync(async token =>
+            {
+                LockedAttempt? locked = await challenges.LockAttemptAsync(input.AttemptId, token);
+                if (locked is null)
+                {
+                    return Rejected("unknown_attempt", input.AttemptId);
+                }
+
+                known = new AuditFields(
+                    UserId: locked.User.Id, Method: locked.Attempt.Method.ToColumn(), AttemptId: locked.Attempt.Id);
+
+                return await DecideAsync(input, locked, token);
+            }, ct);
 
             if (result is LoginConfirmResult.Success)
             {
@@ -50,19 +59,11 @@ public sealed class LoginConfirmHandler(
         }
     }
 
-    private async Task<LoginConfirmResult> ConfirmInTransactionAsync(
-        LoginConfirmInput input, Action<AuditFields> found, CancellationToken ct)
+    private async Task<LoginConfirmResult> DecideAsync(
+        LoginConfirmInput input, LockedAttempt locked, CancellationToken ct)
     {
-        LockedAttempt? locked = await challenges.LockAttemptAsync(input.AttemptId, ct);
-        if (locked is null)
-        {
-            return Rejected("unknown_attempt", input.AttemptId);
-        }
-
         (LockedUser user, LoginChallenge attempt) = locked;
         DateTimeOffset now = time.GetUtcNow();
-
-        found(new AuditFields(UserId: user.Id, Method: attempt.Method.ToColumn(), AttemptId: attempt.Id));
 
         if (!attempt.IsLive)
         {
@@ -71,7 +72,7 @@ public sealed class LoginConfirmHandler(
                 : Rejected("consumed", attempt.Id, user.Id, attempt.Method);
         }
 
-        if (attempt.IsExpired(now, _ttl))
+        if (attempt.IsExpired(now, ChallengeRules.Lifetime))
         {
             audit.Write(
                 LogLevel.Warning, AuthAuditEvents.LoginConfirmExpired,
@@ -124,7 +125,7 @@ public sealed class LoginConfirmHandler(
     {
         if (attempt.Method == ChallengeMethod.Otp)
         {
-            bool exhausted = attempt.RegisterWrongEntry(_maxAttempts, now);
+            bool exhausted = attempt.RegisterWrongEntry(ChallengeRules.MaxAttempts, now);
             await unitOfWork.SaveChangesAsync(ct);
 
             if (exhausted)

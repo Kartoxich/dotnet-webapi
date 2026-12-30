@@ -1,5 +1,6 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.Options;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration.OptionsValidators;
+using FEDept.BackendCourse.GroupA1.Api.Template.Modules.Auth.Domain;
 using Microsoft.Extensions.Options;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure.Configuration;
@@ -21,8 +22,8 @@ public static class OptionsRegistration
         services.AddOptions<CodeOptions>()
             .Bind(config.GetSection(CodeSection))
             .ValidateDataAnnotations()
-            .Validate(o => o.MaxAttempts < o.PerMinute,
-                $"{CodeSection}:MaxAttempts must be below {CodeSection}:PerMinute, " +
+            .Validate(o => o.PerMinute > ChallengeRules.MaxAttempts,
+                $"{CodeSection}:PerMinute must be above {ChallengeRules.MaxAttempts}, " +
                 "or the attempt lockout is unreachable behind the rate limiter.")
             .ValidateOnStart();
 
